@@ -4,9 +4,10 @@
 같은 내용을 docs/compute-interface.md 에 표로 정리했다.
 
 구현 상태
-- compute_case_features: app/forecast/case_features.py (actual_arrival 기준만, 2026-11-13)
-- search_cases: app/forecast/case_search.py (2026-11-13)
-- forecast_bus, segment_p90: 이 모듈에 시그니처만 있다(본문 미구현).
+- compute_case_features: app/forecast/case_features.py (actual_arrival · predicted_arrival)
+- search_cases: app/forecast/case_search.py
+- forecast_bus: app/forecast/engine.py (이 모듈에서도 호출 가능)
+- segment_p90: app/forecast/segment.py (이 모듈에서도 호출 가능)
 구현 모듈이 이 모듈의 데이터 모양을 가져다 쓰므로, 순환 import 를 피하려고 구현된 함수는
 여기서 다시 내보내지 않는다. 각 구현 모듈에서 직접 가져온다.
 
@@ -187,22 +188,16 @@ def forecast_bus(
     history: Sequence[LabeledCase] = (),
     publish_decisions: Mapping[int, DecisionStatus] | None = None,
 ) -> list[Forecast]:
-    """버스 한 대의 선행시간별 예보(rules.lead_times_min 각각 1개, 항상 같은 개수).
+    """버스 한 대의 선행시간별 예보(app.forecast.engine.forecast_bus 위임)."""
+    from app.forecast.engine import forecast_bus as _forecast_bus
 
-    - 도착 L분 전 시점이 아직 오지 않았으면 status not_yet, issued_at None
-    - 도착이 예보 대상 시간대 밖이면 status outside_hours
-    - 입력 기록이 오래됐으면 status stale(기준 settings.STALE_AFTER_SEC)
-    - 그 밖에는 compute_case_features(predicted_arrival) → search_cases 결과를 담는다
-    - publish_decisions[L]: 없음·pending → preliminary True, passed → preliminary False,
-      failed → status not_validated
-    - publish_decisions 는 호출하는 쪽이 이 버스의 노선·목표 정류장과 현재 RULES_VERSION 으로
-      이미 거른 값이다(키는 선행시간). 이 함수는 노선·정류장·버전을 다시 확인하지 않는다.
-    - is_selected 는 forecast.lead_time.select_lead_time 결과인 행 하나만 True
-
-    같은 버스·선행시간의 예보는 한 번 낸 뒤 고정한다(issued_at). 이미 낸 예보를 다시 계산하지
-    않도록 호출하는 쪽이 저장된 값을 먼저 찾는다.
-    """
-    raise NotImplementedError
+    return _forecast_bus(
+        bus_state,
+        now,
+        rules,
+        history=history,
+        publish_decisions=publish_decisions,
+    )
 
 
 def segment_p90(
@@ -211,14 +206,7 @@ def segment_p90(
     history: Sequence[SegmentTimeRecord],
     rules: ArrivalRules | None = None,
 ) -> int | None:
-    """구간 소요시간 90백분위(초). 기록이 rules.travel_time_min_records 건 미만이면 None.
+    """구간 소요시간 90백분위(초, app.forecast.segment.segment_p90 위임)."""
+    from app.forecast.segment import segment_p90 as _segment_p90
 
-    - route: routeId
-    - time_bin: 출발 시각의 KST 30분대 "HH:MM"(rules.time_bin_minutes)
-    - history: 같은 노선·평일의 segment_time 기록. 최근 rules.travel_time_recent_weekdays
-      평일만 쓴다. 시운전·공휴일 기록은 뺀다.
-    - 백분위 계산 방법(보간 여부)은 합의 필요.
-
-    None 이면 대안 비교의 destinationArrivalAt 이 null(도착시각 미제공)이다.
-    """
-    raise NotImplementedError
+    return _segment_p90(route, time_bin, history, rules)

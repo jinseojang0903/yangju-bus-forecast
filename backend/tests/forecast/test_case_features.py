@@ -236,10 +236,47 @@ def test_other_route_and_other_day_trips_are_ignored() -> None:
     assert feature.uncomputable_reason == "no_preceding_vehicle"
 
 
-# --- 입력 오류 -------------------------------------------------------------------
-def test_predicted_arrival_is_not_implemented() -> None:
-    with pytest.raises(NotImplementedError):
-        compute_case_features(bus(VEH_A, MY_POINTS), TARGET, 5, "predicted_arrival")
+# --- predicted_arrival & 입력 오류 -------------------------------------------------
+def test_predicted_arrival_computes_features_without_target_arrival() -> None:
+    # 아직 목표 정류장(13)에 도착하지 않은 실시간 운행편
+    in_flight = bus(VEH_A, ((at(6, 5), 10, 5), (at(6, 10), 11, 4), (at(6, 15), 12, 3)))
+    front = bus(VEH_B, FRONT_POINTS)
+
+    feature = compute_case_features(
+        in_flight,
+        TARGET,
+        5,
+        "predicted_arrival",
+        day_trips=(in_flight, front),
+        predicted_arrival_at=at(6, 20),
+    )
+
+    assert feature.computable is True
+    assert feature.reference_basis == "predicted_arrival"
+    assert feature.reference_at == at(6, 15)
+    assert feature.seats == 3
+    assert feature.headway_min == 11.0
+
+
+def test_predicted_arrival_without_estimate_is_no_arrival_estimate() -> None:
+    feature = compute_case_features(
+        bus(VEH_A, MY_POINTS), TARGET, 5, "predicted_arrival", predicted_arrival_at=None
+    )
+
+    assert feature.computable is False
+    assert feature.uncomputable_reason == "no_arrival_estimate"
+    assert feature.reference_at is None
+
+
+def test_predicted_arrival_rejects_naive_datetime() -> None:
+    with pytest.raises(ValueError):
+        compute_case_features(
+            bus(VEH_A, MY_POINTS),
+            TARGET,
+            5,
+            "predicted_arrival",
+            predicted_arrival_at=datetime(2026, 10, 7, 6, 20),
+        )
 
 
 def test_non_positive_lead_time_raises() -> None:

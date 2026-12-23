@@ -76,6 +76,7 @@ def compute_case_features(
     rule_version: str = CASE_FEATURE_RULE_VERSION,
     *,
     day_trips: Sequence[Trip] = (),
+    predicted_arrival_at: datetime | None = None,
 ) -> CaseFeature:
     """운행편 trip 이 target_station 에 도착하기 lead_time_min 분 전 시점의 특징.
 
@@ -83,32 +84,30 @@ def compute_case_features(
     - trip: app.labeling.trips.Trip(같은 날·노선·차량의 위치 기록 묶음)
     - target_station: 목표 정류장과 그 노선 순번(app.labeling.targets.TargetStop)
     - lead_time_min: settings.FORECAST_RULES.lead_times_min 중 하나(양수)
-    - reference_basis: 시점 기준. 지금은 "actual_arrival"(지난 운행)만 구현했다.
+    - reference_basis: 시점 기준("actual_arrival" 지난 운행 | "predicted_arrival" 실시간 운행).
     - rule_version: 특징 계산 규칙 버전. API rulesVersion 과 따로 둔다
     - day_trips: 앞차 간격 계산에 쓰는 운행편 목록. 같은 날·같은 노선의 다른 운행편만 골라
       쓰므로 그날 전체(또는 여러 날)를 그대로 넘겨도 된다. trip 자신이 들어 있어도 된다.
       시운전·공휴일 운행편도 실제로 앞서 달린 차량이므로 빼지 않고 넘긴다
       (사례·평가 대상에서 빼는 것은 호출하는 쪽이 따로 한다).
+    - predicted_arrival_at: reference_basis 가 "predicted_arrival" 일 때의 내 정류장 도착 예상
+      시각(KST). None 이면 no_arrival_estimate 로 계산 불가.
 
     출력: CaseFeature. 기준 시각·잔여석·앞차 간격 중 하나라도 정할 수 없으면 computable=False
     와 uncomputable_reason 이다. 아래 순서로 확인하고 처음 걸린 사유 하나만 남긴다.
     걸리기 전에 정한 값(reference_at, seats)은 그대로 담는다.
-    1. no_target_arrival: 목표 순번 이상인 기록이 없다(reference_at = None)
+    1. no_target_arrival (actual_arrival) / no_arrival_estimate (predicted_arrival)
     2. no_record_near_reference: 기준 시각 이하 기록이 없거나 너무 오래됐다
     3. seat_unknown: 그 기록의 잔여석이 없거나 음수다(0 으로 바꾸지 않는다)
     4. no_record_near_reference: 내 버스가 그 순번에 닿은 시각이 관측되지 않았다
     5. no_preceding_vehicle: 그 순번을 기준 시각 이전에 먼저 지난 운행편이 day_trips 에 없다
 
     실패 조건
-    - reference_basis 가 "predicted_arrival" 이면 NotImplementedError. 지금 운행의 기준 시각은
-      도착 API 기록(도착 예상 predictTimeSec)이 있어야 정하는데, 도착 기록을 읽는 부분이
-      이번 범위 밖이다.
+    - reference_basis 가 알 수 없는 값이면 ValueError.
     - lead_time_min 이 0 이하이거나 trip 과 target_station 의 노선이 다르면 ValueError.
     """
-    if reference_basis != "actual_arrival":
-        raise NotImplementedError(
-            "predicted_arrival 은 도착 API 기록이 있어야 계산한다(아직 구현하지 않았다)"
-        )
+    if reference_basis not in ("actual_arrival", "predicted_arrival"):
+        raise ValueError(f"알 수 없는 reference_basis: {reference_basis}")
     if lead_time_min <= 0:
         raise ValueError(f"lead_time_min 은 양수여야 한다: {lead_time_min}")
     if trip.route_id != target_station.route_id:
@@ -139,10 +138,17 @@ def compute_case_features(
         )
 
     records = trip.records
-    arrival_index = first_reach_index(records, target_station.station_seq)
-    if arrival_index is None:
-        return feature("no_target_arrival")
-    reference_at = records[arrival_index].collected_at - timedelta(minutes=lead_time_min)
+    if reference_basis == "actual_arrival":
+        arrival_index = first_reach_index(records, target_station.station_seq)
+        if arrival_index is None:
+            return feature("no_target_arrival")
+        reference_at = records[arrival_index].collected_at - timedelta(minutes=lead_time_min)
+    else:
+        if predicted_arrival_at is None:
+            return feature("no_arrival_estimate")
+        if predicted_arrival_at.tzinfo is None:
+            raise ValueError("predicted_arrival_at 은 시간대가 있어야 한다")
+        reference_at = predicted_arrival_at - timedelta(minutes=lead_time_min)
 
     reference_index = bisect_right(records, reference_at, key=lambda r: r.collected_at) - 1
     if reference_index < 0:
