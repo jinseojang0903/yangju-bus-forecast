@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-yangju}
+      POSTGRES_USER: ${POSTGRES_USER:-yangju}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yangju_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/migrations/0001_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./backend/migrations/0002_loader_role.sql:/docker-entrypoint-initdb.d/02_loader_role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-yangju} -d ${POSTGRES_DB:-yangju}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      FAKE_DATA: ${FAKE_DATA:-true}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-yangju}:${POSTGRES_PASSWORD:-yangju_dev_password}@db:5432/${POSTGRES_DB:-yangju}
+      COLLECT_DATA_DIR: /data/collected
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}
+      HEALTH_DETAIL_TOKEN: ${HEALTH_DETAIL_TOKEN:-}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./data/collected:/data/collected
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
