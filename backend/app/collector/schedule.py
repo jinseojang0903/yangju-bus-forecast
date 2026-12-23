@@ -2,11 +2,9 @@
 
 import math
 from datetime import date, datetime, time, timedelta
-from functools import lru_cache
 from typing import Protocol
 
-import holidays
-
+from app.core.holidays import is_korean_holiday
 from app.core.settings import (
     COLLECT_WINDOW,
     KST,
@@ -37,13 +35,8 @@ def is_weekday(day: date) -> bool:
     return day.weekday() in COLLECT_WINDOW.weekdays
 
 
-@lru_cache(maxsize=8)
-def _korean_holidays(year: int) -> holidays.HolidayBase:
-    return holidays.country_holidays("KR", years=year)
-
-
 def is_holiday(day: date) -> bool:
-    return day in _korean_holidays(day.year)
+    return is_korean_holiday(day)
 
 
 def window_bounds(day: date) -> tuple[datetime, datetime]:
