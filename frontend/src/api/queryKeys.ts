@@ -15,4 +15,5 @@ export const queryKeys = {
     ] as const,
   explanation: (snapshotId: SnapshotId) => ["explanation", snapshotId] as const,
   routePositions: (routeId: RouteId) => ["routes", routeId, "positions"] as const,
+  reportSummary: () => ["reports", "summary"] as const,
 };

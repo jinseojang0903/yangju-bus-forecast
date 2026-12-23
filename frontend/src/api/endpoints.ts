@@ -4,6 +4,7 @@ import type {
   HealthResponse,
   ParseQueryRequest,
   ParseQueryResponse,
+  ReportSummaryResponse,
   RouteId,
   RoutePositionsResponse,
   SnapshotId,
@@ -92,4 +93,12 @@ export function getRoutePositions(
 export function postParseQuery(text: string): Promise<ParseQueryResponse> {
   const body: ParseQueryRequest = { text };
   return apiPost<ParseQueryResponse>("/parse-query", body);
+}
+
+/** GET /reports/summary (F10). 30분대 무좌석 도착 현황 및 백테스트 비교 */
+export function getReportSummary(signal?: AbortSignal): Promise<ReportSummaryResponse> {
+  return apiGet<ReportSummaryResponse>("/reports/summary", undefined, {
+    signal,
+    arrayFields: ["timeBins", "backtest"],
+  });
 }

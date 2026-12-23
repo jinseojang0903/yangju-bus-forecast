@@ -170,6 +170,71 @@
         "title": "Alternatives",
         "type": "object"
       },
+      "BacktestLeadComparison": {
+        "properties": {
+          "baselineBrier": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baselinebrier"
+          },
+          "caseMethod": {
+            "$ref": "#/components/schemas/MethodMetricsItem"
+          },
+          "leadTimeMin": {
+            "enum": [
+              5,
+              10,
+              15
+            ],
+            "title": "Leadtimemin",
+            "type": "integer"
+          },
+          "probabilityCoverage": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probabilitycoverage"
+          },
+          "routeName": {
+            "title": "Routename",
+            "type": "string"
+          },
+          "simpleMethod": {
+            "$ref": "#/components/schemas/MethodMetricsItem"
+          },
+          "targets": {
+            "minimum": 0.0,
+            "title": "Targets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "leadTimeMin",
+          "routeName",
+          "targets",
+          "probabilityCoverage",
+          "caseMethod",
+          "simpleMethod",
+          "baselineBrier"
+        ],
+        "title": "BacktestLeadComparison",
+        "type": "object"
+      },
       "Bus": {
         "properties": {
           "arrivalEstimateSource": {
@@ -639,6 +704,80 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "MethodMetricsItem": {
+        "properties": {
+          "brier": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "fn": {
+            "minimum": 0.0,
+            "title": "Fn",
+            "type": "integer"
+          },
+          "fp": {
+            "minimum": 0.0,
+            "title": "Fp",
+            "type": "integer"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall"
+          },
+          "tn": {
+            "minimum": 0.0,
+            "title": "Tn",
+            "type": "integer"
+          },
+          "tp": {
+            "minimum": 0.0,
+            "title": "Tp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tp",
+          "fn",
+          "fp",
+          "tn",
+          "precision",
+          "recall",
+          "brier"
+        ],
+        "title": "MethodMetricsItem",
+        "type": "object"
+      },
       "ParseQueryRequest": {
         "properties": {
           "text": {
@@ -744,6 +883,41 @@
         "title": "ParsedQuery",
         "type": "object"
       },
+      "PublishCriteriaSummary": {
+        "properties": {
+          "alertPrecisionMin": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Alertprecisionmin",
+            "type": "number"
+          },
+          "alertRecallMin": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Alertrecallmin",
+            "type": "number"
+          },
+          "calibrationErrorMaxPp": {
+            "minimum": 0.0,
+            "title": "Calibrationerrormaxpp",
+            "type": "number"
+          },
+          "fieldMatchMin": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Fieldmatchmin",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fieldMatchMin",
+          "calibrationErrorMaxPp",
+          "alertRecallMin",
+          "alertPrecisionMin"
+        ],
+        "title": "PublishCriteriaSummary",
+        "type": "object"
+      },
       "Recommended": {
         "properties": {
           "reasonCode": {
@@ -776,6 +950,66 @@
           "reasonCode"
         ],
         "title": "Recommended",
+        "type": "object"
+      },
+      "ReportSummaryResponse": {
+        "properties": {
+          "backtest": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestLeadComparison"
+            },
+            "title": "Backtest",
+            "type": "array"
+          },
+          "isSampleData": {
+            "title": "Issampledata",
+            "type": "boolean"
+          },
+          "periodEnd": {
+            "format": "date",
+            "title": "Periodend",
+            "type": "string"
+          },
+          "periodStart": {
+            "format": "date",
+            "title": "Periodstart",
+            "type": "string"
+          },
+          "publishCriteria": {
+            "$ref": "#/components/schemas/PublishCriteriaSummary"
+          },
+          "rulesVersion": {
+            "title": "Rulesversion",
+            "type": "string"
+          },
+          "stationId": {
+            "title": "Stationid",
+            "type": "string"
+          },
+          "stationName": {
+            "title": "Stationname",
+            "type": "string"
+          },
+          "timeBins": {
+            "items": {
+              "$ref": "#/components/schemas/TimeBinNoSeatItem"
+            },
+            "title": "Timebins",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stationId",
+          "stationName",
+          "rulesVersion",
+          "isSampleData",
+          "periodStart",
+          "periodEnd",
+          "timeBins",
+          "backtest",
+          "publishCriteria"
+        ],
+        "title": "ReportSummaryResponse",
         "type": "object"
       },
       "RouteItem": {
@@ -1169,6 +1403,80 @@
         "title": "StationRoutesResponse",
         "type": "object"
       },
+      "TimeBinNoSeatItem": {
+        "properties": {
+          "confirmedTrips": {
+            "minimum": 0.0,
+            "title": "Confirmedtrips",
+            "type": "integer"
+          },
+          "isLowSample": {
+            "title": "Islowsample",
+            "type": "boolean"
+          },
+          "routeId": {
+            "title": "Routeid",
+            "type": "string"
+          },
+          "routeName": {
+            "title": "Routename",
+            "type": "string"
+          },
+          "timeBin": {
+            "title": "Timebin",
+            "type": "string"
+          },
+          "totalTrips": {
+            "minimum": 0.0,
+            "title": "Totaltrips",
+            "type": "integer"
+          },
+          "unconfirmedRate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unconfirmedrate"
+          },
+          "zeroSeatRate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zeroseatrate"
+          },
+          "zeroSeatTrips": {
+            "minimum": 0.0,
+            "title": "Zeroseattrips",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "routeId",
+          "routeName",
+          "timeBin",
+          "totalTrips",
+          "confirmedTrips",
+          "zeroSeatTrips",
+          "zeroSeatRate",
+          "unconfirmedRate",
+          "isLowSample"
+        ],
+        "title": "TimeBinNoSeatItem",
+        "type": "object"
+      },
       "VehiclePositionItem": {
         "properties": {
           "plateNo": {
@@ -1349,6 +1657,48 @@
         "summary": "자연어 질문 → 조회 조건(뼈대 단계: 항상 unavailable)",
         "tags": [
           "parse-query"
+        ]
+      }
+    },
+    "/api/v1/reports/summary": {
+      "get": {
+        "description": "노선·30분대별 무좌석 도착 비율과 단순 기준(방법 A) vs 사례 검색(방법 B) 비교.",
+        "operationId": "get_report_summary_api_v1_reports_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "RATE_LIMITED: 호출 횟수 제한 초과(Retry-After 헤더, 초)"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "INTERNAL_ERROR: 서버 내부 오류"
+          }
+        },
+        "summary": "30분대 무좌석 도착 현황 및 백테스트 비교 리포트",
+        "tags": [
+          "reports"
         ]
       }
     },

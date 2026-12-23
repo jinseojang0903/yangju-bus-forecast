@@ -15,12 +15,18 @@ from app.llm.explainer import SnapshotExplainer
 from app.llm.query_parser import LlmQueryParser
 from app.repositories.base import ForecastRepository
 from app.repositories.collector_status import CollectorStatusRepository
+from app.repositories.reports import (
+    FakeReportRepository,
+    PostgresReportRepository,
+    ReportRepository,
+)
 from app.repositories.route_positions import RoutePositionRepository, RoutePositionStore
 from app.schemas.route_positions import RoutePositionsResponse
 from app.schemas.snapshot import SnapshotResponse
 from app.services.cache import CacheBackend
 from app.services.health import HealthService
 from app.services.parse_query import ParseQueryService
+from app.services.reports import ReportService
 from app.services.route_positions import RoutePositionService
 from app.services.snapshot import SnapshotService
 from app.services.stations import StationService
@@ -105,6 +111,25 @@ def get_route_position_service(
 ) -> RoutePositionService:
     cache: CacheBackend[RoutePositionsResponse | None] = request.app.state.route_positions_cache
     return RoutePositionService(repository, cache, now)
+
+
+def get_report_repository(
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> ReportRepository:
+    if settings.fake_data:
+        return FakeReportRepository()
+    if settings.has_database_url:
+        return PostgresReportRepository(
+            settings.database_url.get_secret_value().strip(),
+            sslrootcert=settings.database_sslrootcert_path,
+        )
+    raise RuntimeError("FAKE_DATA=false 인데 리포트 DB 설정이 없다")
+
+
+def get_report_service(
+    repository: Annotated[ReportRepository, Depends(get_report_repository)],
+) -> ReportService:
+    return ReportService(repository)
 
 
 def get_parse_query_service(

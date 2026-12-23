@@ -95,7 +95,8 @@ flowchart LR
 | **캐시 스탬피드 & 보안 방어** | 키별 **single-flight** `TtlCache`, 슬라이딩 로그 IP `RateLimiter`, 청크 스트리밍까지 차단하는 본문 크기 제한 ASGI 미들웨어, `hmac.compare_digest` 상수 시간 토큰 검증, 내부 예외/입력값 비노출 에러 핸들러. |
 | **데이터베이스 보안 설계** | PostgreSQL 17 18개 테이블 전체 RLS 활성화, 적재 배치 전용 최소 권한 역할(`loader_writer`, 열 단위 `UPDATE` 권한), `(jsonl_file, line_no)` 기반 멱등 적재. |
 | **모바일 웹 & 지도 격리** | `react-leaflet` 대신 `leaflet`(BSD-2)을 직접 래핑해 의존성·라이선스를 통제하고 `textContent`만으로 툴팁을 렌더링해 XSS 차단. TanStack Query `keepPreviousData` 기반 무깜빡임 갱신, 360px 모바일·접근성(`role="status"`, 기호+문구 병기) 대응. |
-| **자동화 테스트 & 계약 관리** | 백엔드 **655+ 테스트**(Ruff), 프론트엔드 **163 테스트**(Biome + Vitest), GitHub Actions에서 PostgreSQL 17 마이그레이션/통합 테스트 및 OpenAPI 스펙 드리프트까지 자동 검증. |
+| **자동화 테스트 & 계약 관리** | 백엔드 **690+ 테스트**(Ruff + Postgres 17 실DB 통합 시험), 프론트엔드 **169 테스트**(Biome + Vitest), FastAPI → `docs/openapi.json` → `src/api/generated.ts` 자동 타입 동기화 및 CI 드리프트 검증. |
+| **Guardrailed LLM & 리포트** | 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`)로 할루시네이션·단정 표현을 차단하고 3초/300회 초과 시 안전 폴백. `/report`에서 30분대 무좌석 히트맵과 방법 A/B 백테스트 비교 제공. |
 
 ---
 
@@ -106,7 +107,7 @@ flowchart LR
 - [x] **Phase 0 (기반 정돈)**: 미머지 PR 통합(`app.loader`, `loader_writer` 역할, 수집 상태 배지 UI), 일반 PostgreSQL 호환 마이그레이션 가드, Docker/Compose, GitHub Actions CI, README·문서 정비
 - [x] **Phase 1 (구조 리팩토링)**: `settings.py`·`collector.py` 책임 분리, 공휴일 판정 단일화, 죽은 DB 스텁 제거, `Repository`↔`Service`·`Cache`/`RateLimit` 프로토콜 분리, FastAPI `lifespan`·`X-Request-ID`, OpenAPI → TypeScript 자동 타입 생성, 지도 타일 환경변수화
 - [x] **Phase 2 (실데이터 예보 & Guardrailed LLM)**: `forecast_bus`·`segment_p90`·`predicted_arrival`·`PostgresForecastRepository` 연결, LLM 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`) 및 타임아웃/일일 한도 자동 폴백(F08) 구현
-- [ ] **Phase 3 (시각화 & 라이브 데모)**: 인터랙티브 데모 시나리오 스위처, 정류장×30분대 무좌석 리포트·백테스트 대시보드, E2E 테스트 및 라이브 배포
+- [x] **Phase 3 (포트폴리오 쇼케이스)**: 인터랙티브 데모 시나리오 스위처 UI(`VITE_DEMO_MODE`), 30분대 무좌석 현황·방법 A/B 백테스트 비교 리포트 API(`GET /api/v1/reports/summary`) 및 `/report` 대시보드, Docker 원클릭 데모 실행 완성
 
 ---
 
@@ -120,7 +121,8 @@ PostgreSQL 17(스키마 자동 초기화) + FastAPI 백엔드(데모 시나리�
 docker compose up --build
 ```
 
-- 웹 화면: http://localhost:3000
+- 웹 화면(예보 & 시연 시나리오 스위처): http://localhost:3000
+- 무좌석 현황 · 백테스트 리포트: http://localhost:3000/report
 - API 문서 (Swagger UI): http://localhost:8000/docs
 
 ### 방법 2. 로컬 개발 환경
