@@ -10,6 +10,9 @@ from fastapi import Depends, Request
 from app.core.errors import RateLimitedError
 from app.core.ratelimit import RateLimitBackend
 from app.core.settings import API_RATE_LIMITS, KST, RateLimitRule, Settings
+from app.llm.client import DailyQuotaTracker, LlmClient, LlmLogStore
+from app.llm.explainer import SnapshotExplainer
+from app.llm.query_parser import LlmQueryParser
 from app.repositories.base import ForecastRepository
 from app.repositories.collector_status import CollectorStatusRepository
 from app.repositories.route_positions import RoutePositionRepository, RoutePositionStore
@@ -63,13 +66,29 @@ def get_station_service(
     return StationService(repository)
 
 
+def get_llm_client(request: Request) -> LlmClient | None:
+    """LLM 클라이언트. LLM_API_KEY 가 없으면 None(고정 문구 폴백). 테스트에서 오버라이드 가능."""
+    return request.app.state.llm_client
+
+
+def _llm_log_store(repository: object) -> LlmLogStore | None:
+    return repository if hasattr(repository, "save_llm_log") else None  # type: ignore[return-value]
+
+
 def get_snapshot_service(
     request: Request,
     repository: Annotated[ForecastRepository, Depends(get_repository)],
     now: Annotated[datetime, Depends(get_now)],
+    llm_client: Annotated[LlmClient | None, Depends(get_llm_client)],
 ) -> SnapshotService:
     cache: CacheBackend[SnapshotResponse | None] = request.app.state.snapshot_cache
-    return SnapshotService(repository, cache, now)
+    quota: DailyQuotaTracker = request.app.state.llm_quota
+    explainer = SnapshotExplainer(
+        llm_client,
+        quota=quota,
+        log_store=_llm_log_store(repository),
+    )
+    return SnapshotService(repository, cache, now, explainer=explainer)
 
 
 def get_route_position_repository(
@@ -88,8 +107,45 @@ def get_route_position_service(
     return RoutePositionService(repository, cache, now)
 
 
-def get_parse_query_service() -> ParseQueryService:
-    return ParseQueryService()
+def get_parse_query_service(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    now: Annotated[datetime, Depends(get_now)],
+    llm_client: Annotated[LlmClient | None, Depends(get_llm_client)],
+) -> ParseQueryService:
+    if llm_client is None:
+        return ParseQueryService(None, now)
+    repository: ForecastRepository | None = request.app.state.repository
+    stations_payload: list[dict[str, str]] = []
+    destinations_payload: list[dict[str, str]] = []
+    seen_destinations: set[str] = set()
+    if repository is not None:
+        for station in repository.list_stations():
+            stations_payload.append(
+                {
+                    "stationId": station.station_id,
+                    "name": station.name,
+                    "directionLabel": station.direction_label,
+                }
+            )
+            routes = repository.get_station_routes(station.station_id)
+            if routes is not None:
+                for dest in routes.destinations:
+                    if dest.destination_id not in seen_destinations:
+                        seen_destinations.add(dest.destination_id)
+                        destinations_payload.append(
+                            {"destinationId": dest.destination_id, "name": dest.name}
+                        )
+    quota: DailyQuotaTracker = request.app.state.llm_quota
+    parser = LlmQueryParser(
+        llm_client,
+        stations=stations_payload,
+        destinations=destinations_payload,
+        quota=quota,
+        log_store=_llm_log_store(repository),
+        query_hmac_key=settings.query_hmac_key.get_secret_value().strip(),
+    )
+    return ParseQueryService(parser, now)
 
 
 def client_key(host: str | None) -> str:
