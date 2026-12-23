@@ -22,6 +22,7 @@ services:
       context: ./backend
     environment:
       FAKE_DATA: ${FAKE_DATA:-true}
+      DEMO_ROUTE_MAP: ${DEMO_ROUTE_MAP:-true}
       DATABASE_URL: postgresql://${POSTGRES_USER:-yangju}:${POSTGRES_PASSWORD:-yangju_dev_password}@db:5432/${POSTGRES_DB:-yangju}
       COLLECT_DATA_DIR: /data/collected
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-}

@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     health_detail_token: SecretStr = SecretStr("")
     # true 면 가짜 저장소를 쓰고 /snapshot 의 scenario 쿼리를 받는다(계약 12장).
     fake_data: bool = True
+    # true 이고 수집 원본 파일이 없을 때 노선 지도용 샘플 정류장·차량 위치를 제공한다(데모 배포용).
+    demo_route_map: bool = False
     # CORS 허용 출처(쉼표 구분). 비어 있으면 어떤 출처도 허용하지 않는다(계약 1.2절).
     cors_allow_origins: str = ""
 
