@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 0001_init.sql : 첫 스키마 v2(회의용 초안, 2026-10-07 회의에서 확정)
--- 대상: Supabase(PostgreSQL 15 이상). anon·authenticated 역할이 있다고 가정한다
---       (일반 PostgreSQL 에서는 아래 REVOKE 가 역할이 없어 실패한다).
+-- 대상: PostgreSQL 15 이상(Supabase 및 일반 PostgreSQL 모두 지원).
+--       Supabase 전용 역할(anon·authenticated)은 존재할 때만 권한을 회수한다.
 -- 아직 어느 DB 에도 적용하지 않았으므로 v2 변경은 0002 를 만들지 않고 이 파일에 반영했다.
 --
 -- 테이블 18개
@@ -819,17 +819,38 @@ ALTER TABLE public.field_check       ENABLE ROW LEVEL SECURITY;
 
 -- -----------------------------------------------------------------------------
 -- 권한 회수: 정책 없는 RLS 만으로는 TRUNCATE·뷰·SECURITY DEFINER 를 막지 못하므로
--- 공개 역할(anon·authenticated)의 권한 자체를 뺀다.
+-- Supabase 공개 역할(anon·authenticated)이 존재하면 권한 자체를 뺀다.
+-- - 일반 PostgreSQL(로컬 Docker·CI 등)에는 anon·authenticated 역할이 없으므로
+--   pg_roles 를 확인한 뒤 존재하는 역할에만 적용한다.
 -- - ALL TABLES/SEQUENCES IN SCHEMA public: public 의 기존 객체 전부가 대상이다(새 프로젝트 기준).
 -- - ALTER DEFAULT PRIVILEGES: 이 파일을 실행하는 역할(SQL Editor 에서는 postgres)이 앞으로 만드는
 --   객체에만 적용된다. 다른 역할이 만든 객체는 따로 확인한다.
 -- - 뷰를 만들 때는 WITH (security_invoker = true) 를 규칙으로 한다.
 -- -----------------------------------------------------------------------------
-REVOKE ALL ON ALL TABLES    IN SCHEMA public FROM anon, authenticated;
-REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon, authenticated;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES    FROM anon, authenticated;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon, authenticated;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+DO $$
+DECLARE
+    target_role text;
+BEGIN
+    FOREACH target_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = target_role) THEN
+            EXECUTE format('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM %I', target_role);
+            EXECUTE format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM %I', target_role);
+            EXECUTE format(
+                'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM %I',
+                target_role
+            );
+            EXECUTE format(
+                'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM %I',
+                target_role
+            );
+            EXECUTE format(
+                'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM %I',
+                target_role
+            );
+        END IF;
+    END LOOP;
+END
+$$;
 -- 함수 EXECUTE 는 PostgreSQL 기본값으로 PUBLIC 에도 주어지므로 그것도 뺀다.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
