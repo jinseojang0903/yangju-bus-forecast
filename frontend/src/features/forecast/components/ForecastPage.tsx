@@ -12,14 +12,20 @@ import { busKey } from "../busForecast";
 import { useSnapshot } from "../hooks/useSnapshot";
 import { readSnapshotRequest } from "../snapshotRequest";
 import { BusForecastCard } from "./BusForecastCard";
+import { DemoScenarioSwitcher } from "./DemoScenarioSwitcher";
 import { ExplanationPanel } from "./ExplanationPanel";
 import styles from "./ForecastPage.module.css";
 import { SnapshotHeader } from "./SnapshotHeader";
 
-/** /forecast?station=&destination=&deadline= (개발 빌드에서는 &scenario= 도 받는다) */
+function isDemoMode(): boolean {
+  return import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === "true";
+}
+
+/** /forecast?station=&destination=&deadline= (개발·데모 빌드에서는 &scenario= 도 받는다) */
 export function ForecastPage() {
-  const [searchParams] = useSearchParams();
-  const request = readSnapshotRequest(searchParams, import.meta.env.DEV);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const demoEnabled = isDemoMode();
+  const request = readSnapshotRequest(searchParams, demoEnabled);
 
   if (!request) {
     return (
@@ -29,10 +35,35 @@ export function ForecastPage() {
       </Notice>
     );
   }
-  return <ForecastView request={request} />;
+
+  const handleSelectScenario = (scenarioId: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (scenarioId === "example") {
+      next.delete("scenario");
+    } else {
+      next.set("scenario", scenarioId);
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  return (
+    <ForecastView
+      request={request}
+      demoEnabled={demoEnabled}
+      onSelectScenario={handleSelectScenario}
+    />
+  );
 }
 
-function ForecastView({ request }: { request: SnapshotRequest }) {
+function ForecastView({
+  request,
+  demoEnabled,
+  onSelectScenario,
+}: {
+  request: SnapshotRequest;
+  demoEnabled: boolean;
+  onSelectScenario: (scenarioId: string) => void;
+}) {
   const { data: snapshot, error, isPending, isFetching, refetch } = useSnapshot(request);
   const retry = () => {
     void refetch();
@@ -60,6 +91,12 @@ function ForecastView({ request }: { request: SnapshotRequest }) {
   return (
     <div className={styles.page}>
       <BackLink />
+      {demoEnabled && (
+        <DemoScenarioSwitcher
+          activeScenario={request.scenario ?? null}
+          onSelect={onSelectScenario}
+        />
+      )}
       <SnapshotHeader snapshot={snapshot} isRefreshing={isFetching} />
       {/* 갱신이 실패해도 이전 숫자는 그대로 두고 위에 안내만 띄운다 */}
       {error && <ErrorMessage error={error} onRetry={retry} compact />}

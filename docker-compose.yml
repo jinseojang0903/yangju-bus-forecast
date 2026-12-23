@@ -37,6 +37,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-true}
     ports:
       - "${WEB_PORT:-3000}:80"
     depends_on:
