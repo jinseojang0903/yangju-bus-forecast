@@ -57,6 +57,10 @@ class Settings(BaseSettings):
     # sslmode=verify-full 로 접속해 서버를 확인한다. 비면 sslmode=require(암호화만).
     database_sslrootcert: str = ""
     llm_api_key: SecretStr = SecretStr("")
+    llm_api_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-4o-mini"
+    # parse_query 질문 반복 집계용 HMAC 키(선택). 질문 원문은 저장·로그하지 않는다.
+    query_hmac_key: SecretStr = SecretStr("")
     collect_data_dir: str = ""
 
     # 예보 API. /health/detail 의 X-Health-Token 과 비교한다. 비어 있으면 상세는 항상 404.
@@ -85,6 +89,10 @@ class Settings(BaseSettings):
         return bool(self.database_url.get_secret_value().strip())
 
     @property
+    def has_llm_api_key(self) -> bool:
+        return bool(self.llm_api_key.get_secret_value().strip())
+
+    @property
     def database_sslrootcert_path(self) -> Path | None:
         """DATABASE_SSLROOTCERT 경로. 비어 있으면 None."""
         configured = self.database_sslrootcert.strip()
@@ -108,6 +116,7 @@ class Settings(BaseSettings):
             self.service_key,
             self.database_url.get_secret_value().strip(),
             self.llm_api_key.get_secret_value().strip(),
+            self.query_hmac_key.get_secret_value().strip(),
             self.health_detail_token.get_secret_value().strip(),
         ]
         return [v for v in values if v]

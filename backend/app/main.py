@@ -25,7 +25,9 @@ from app.core.settings import (
     Settings,
     get_settings,
 )
+from app.llm.client import DailyQuotaTracker, OpenAICompatibleLlmClient
 from app.repositories.fake import FakeRepository
+from app.repositories.postgres import PostgresForecastRepository
 from app.schemas.route_positions import RoutePositionsResponse
 from app.schemas.snapshot import SnapshotResponse
 from app.services.cache import TtlCache
@@ -68,13 +70,43 @@ def _openapi_without_422(app: FastAPI) -> Callable[[], dict[str, Any]]:
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """앱 시작·종료 수명 주기(DB 커넥션 풀 등 외부 리소스 정리 지점)."""
+    """앱 시작·종료 수명 주기(DB 저장소·LLM HTTP 클라이언트 정리 지점)."""
     settings: Settings = app.state.settings
-    logger.info("api_started version=%s fake_data=%s", API_VERSION, settings.fake_data)
+    logger.info(
+        "api_started version=%s fake_data=%s llm_enabled=%s",
+        API_VERSION,
+        settings.fake_data,
+        app.state.llm_client is not None,
+    )
     try:
         yield
     finally:
+        for resource in (app.state.repository, app.state.llm_client):
+            close_fn = getattr(resource, "close", None)
+            if callable(close_fn):
+                close_fn()
         logger.info("api_stopped version=%s", API_VERSION)
+
+
+def _build_repository(settings: Settings) -> FakeRepository | PostgresForecastRepository | None:
+    if settings.fake_data:
+        return FakeRepository()
+    if settings.has_database_url:
+        return PostgresForecastRepository(
+            settings.database_url.get_secret_value().strip(),
+            sslrootcert=settings.database_sslrootcert_path,
+        )
+    return None
+
+
+def _build_llm_client(settings: Settings) -> OpenAICompatibleLlmClient | None:
+    if not settings.has_llm_api_key:
+        return None
+    return OpenAICompatibleLlmClient(
+        api_key=settings.llm_api_key.get_secret_value().strip(),
+        base_url=settings.llm_api_base_url,
+        model=settings.llm_model,
+    )
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -91,7 +123,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.rate_limiter = RateLimiter()
-    app.state.repository = FakeRepository() if settings.fake_data else None
+    app.state.repository = _build_repository(settings)
+    app.state.llm_quota = DailyQuotaTracker()
+    app.state.llm_client = _build_llm_client(settings)
     app.state.snapshot_cache = TtlCache[SnapshotResponse | None]()
     app.state.route_positions_cache = TtlCache[RoutePositionsResponse | None](
         ttl_sec=ROUTE_POSITIONS_CACHE_TTL_SEC

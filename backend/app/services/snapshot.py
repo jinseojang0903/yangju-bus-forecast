@@ -1,20 +1,19 @@
 """스냅샷과 설명(계약 4.4·4.5절, F02~F04, F08).
 
 이용자 요청 경로에서 GBIS 를 부르지 않는다. 저장소(수집 데이터·가짜)와 10초 캐시로만 답한다.
+설명은 `SnapshotExplainer` 가 5단계 검증과 타임아웃·한도 가드를 적용해 생성하며,
+LLM 비활성·검증 실패·타임아웃·장애 시 고정 문구로 폴백한다.
 """
 
 from datetime import datetime
 from uuid import UUID
 
 from app.core.errors import NotFoundError
+from app.llm.explainer import FALLBACK_EXPLANATION_TEXT as FALLBACK_EXPLANATION_TEXT
+from app.llm.explainer import SnapshotExplainer
 from app.repositories.base import ForecastRepository, ScenarioSnapshotRepository
 from app.schemas.snapshot import ExplanationResponse, SnapshotResponse
 from app.services.cache import CacheBackend
-
-# 뼈대 단계 고정 문구(계약 4.5절). 숫자를 담지 않고, 3문장 이내, 단정 표현 없음.
-FALLBACK_EXPLANATION_TEXT = (
-    "지금은 자동 설명을 제공하지 않아요. 위의 위험 등급과 사례 수를 함께 확인해 주세요."
-)
 
 
 class SnapshotService:
@@ -23,10 +22,13 @@ class SnapshotService:
         repository: ForecastRepository,
         cache: CacheBackend[SnapshotResponse | None],
         now: datetime,
+        *,
+        explainer: SnapshotExplainer | None = None,
     ) -> None:
         self._repository = repository
         self._cache = cache
         self._now = now
+        self._explainer = explainer or SnapshotExplainer(None)
 
     def _cache_ttl(self, snapshot: SnapshotResponse | None) -> float | None:
         """캐시 유지 시간 = min(TTL, nextRefreshAt − 지금).
@@ -63,14 +65,8 @@ class SnapshotService:
         return snapshot
 
     def get_explanation(self, snapshot_id: UUID) -> ExplanationResponse:
-        """스냅샷 설명. 뼈대 단계에서는 항상 고정 문구(llm_disabled). 스냅샷이 없으면 404."""
+        """스냅샷 설명(LLM + 5단계 검증기, 실패 시 고정 문구 폴백). 스냅샷이 없으면 404."""
         snapshot = self._repository.find_snapshot(snapshot_id)
         if snapshot is None:
             raise NotFoundError()
-        return ExplanationResponse(
-            snapshot_id=snapshot.snapshot_id,
-            computed_at=snapshot.computed_at,
-            source="fallback",
-            fallback_reason="llm_disabled",
-            text=FALLBACK_EXPLANATION_TEXT,
-        )
+        return self._explainer.explain(snapshot, self._now)

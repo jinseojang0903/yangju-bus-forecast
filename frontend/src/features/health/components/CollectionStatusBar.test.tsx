@@ -109,11 +109,11 @@ describe("CollectionStatusBar", () => {
     }
 
     expect(healthCalls(failingFetch)).toBe(2);
+    expect(
+      await screen.findByText(new RegExp(`마지막 갱신 방금 · ${COLLECTION_STATUS_CHECK_DELAYED}`)),
+    ).toBeInTheDocument();
     // 상태 이름(낭독 영역)은 그대로라 실패마다 다시 읽지 않는다
     expect(screen.getByRole("status")).toHaveTextContent(/^수집 정상$/);
-    expect(
-      screen.getByText(new RegExp(`마지막 갱신 방금 · ${COLLECTION_STATUS_CHECK_DELAYED}`)),
-    ).toBeInTheDocument();
     expect(barTone()).toBe("warning");
     expect(barText().startsWith("!")).toBe(true);
     expect(screen.queryByText(COLLECTION_STATUS_UNAVAILABLE)).not.toBeInTheDocument();
