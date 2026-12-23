@@ -15,7 +15,6 @@ import pytest
 
 from app.collector import collector as collector_module
 from app.collector.collector import Collector
-from app.collector.storage import raw_poll_path
 from tests.collector.helpers import (
     G1300_ID,
     MIXED_TARGET,
@@ -540,44 +539,6 @@ def test_other_failure_does_not_reset_quota_streak(data_dir: Path) -> None:
 # ---------------------------------------------------------------------------
 # 기록·상태 파일
 # ---------------------------------------------------------------------------
-def test_db_failure_does_not_stop_collection(data_dir: Path) -> None:
-    class BrokenSink:
-        def save(self, record: dict) -> None:
-            raise RuntimeError("db down")
-
-        def close(self) -> None:
-            pass
-
-    clock = FakeClock(kst(2026, 10, 7, 6, 0))
-    collector = make_collector(data_dir, clock, RecordingHandler(), db_sink=BrokenSink())
-    outcomes = collector.poll_cycle()
-    assert all(o.result is not None and o.result.ok for o in outcomes)
-    assert raw_poll_path(data_dir, clock.now().date()).exists()
-    status = _status(data_dir)
-    assert status["db"] == {"enabled": True, "failures": 3}
-    assert status["last_error"]["source"] == "db"
-    clock.current += timedelta(minutes=1)
-    assert len(collector.poll_cycle()) == 3
-
-
-def test_db_save_only_for_label_targets_and_arrival(data_dir: Path) -> None:
-    saved: list[str] = []
-
-    class RecordingSink:
-        def save(self, record: dict) -> None:
-            saved.append(_target_of(record))
-
-        def close(self) -> None:
-            pass
-
-    clock = FakeClock(kst(2026, 10, 7, 6, 0))
-    make_collector(
-        data_dir, clock, RecordingHandler(), target=MULTI_TARGET, db_sink=RecordingSink()
-    ).poll_cycle()
-    assert saved == [G1300_ID, R1306_ID, "arrival"]  # 1100 은 JSONL 에만
-    assert len(_jsonl(data_dir, "2026-10-07")) == 4
-
-
 def test_record_build_failure_is_recorded_and_next_call_continues(
     data_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

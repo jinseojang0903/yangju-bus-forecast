@@ -22,10 +22,9 @@ class CountingRepository(FakeRepository):
         station_id: str,
         destination_id: str,
         deadline: str | None,
-        scenario: str | None,
     ) -> SnapshotResponse | None:
         self.calls += 1
-        return super().get_snapshot(station_id, destination_id, deadline, scenario)
+        return super().get_snapshot(station_id, destination_id, deadline)
 
 
 def make_service(

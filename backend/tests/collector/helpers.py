@@ -9,7 +9,6 @@ from urllib.parse import quote, quote_plus
 import httpx
 
 from app.collector.collector import Collector
-from app.collector.db import RawPollSink
 from app.collector.gbis import GbisClient
 from app.collector.redact import Redactor
 from app.core.settings import (
@@ -272,7 +271,6 @@ def make_collector(
     limits: CallLimits = CALL_LIMITS,
     mode: str = "run",
     sleep: Callable[[float], object] | None = None,
-    db_sink: RawPollSink | None = None,
     interval_sec: int | None = None,
     target: CollectTarget = TEST_TARGET,
     timeouts: list[float] | None = None,
@@ -294,7 +292,6 @@ def make_collector(
         mode=mode,
         target=target,
         limits=limits,
-        db_sink=db_sink,
         sleep=sleep or clock.sleep,
         max_sleep_chunk_sec=60.0,
         interval_sec=interval_sec,

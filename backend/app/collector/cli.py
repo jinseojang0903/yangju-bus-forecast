@@ -40,7 +40,6 @@ from app.collector.collector import (
     plan_calls,
     plan_problems,
 )
-from app.collector.db import build_raw_poll_sink
 from app.collector.discover import MODE_DISCOVER, discover
 from app.collector.fixtures import save_fixture
 from app.collector.gbis import GbisClient
@@ -143,7 +142,6 @@ def cmd_once(settings: Settings, redactor: Redactor) -> int:
         return EXIT_CONFIG_MISSING
     data_dir = settings.data_dir
     with collector_lock(data_dir):
-        db_sink = build_raw_poll_sink(settings)
         collector: Collector | None = None
         try:
             collector = Collector(
@@ -152,14 +150,11 @@ def cmd_once(settings: Settings, redactor: Redactor) -> int:
                 clock=SystemClock(),
                 redactor=redactor,
                 mode=MODE_ONCE,
-                db_sink=db_sink,
             )
             outcomes = collector.poll_cycle()
         finally:
             if collector is not None:
                 collector.close()
-            if db_sink is not None:
-                db_sink.close()
 
     has_failure = False
     for outcome in outcomes:
@@ -280,7 +275,6 @@ def cmd_run(
         return EXIT_CONFIG_MISSING
     data_dir = settings.data_dir
     with collector_lock(data_dir):
-        db_sink = build_raw_poll_sink(settings)
         collector: Collector | None = None
         try:
             collector = Collector(
@@ -290,7 +284,6 @@ def cmd_run(
                 redactor=redactor,
                 mode=MODE_RUN if until is None else MODE_TRIAL,
                 target=target,
-                db_sink=db_sink,
                 interval_sec=interval_sec,
             )
             running = collector
@@ -311,8 +304,6 @@ def cmd_run(
         finally:
             if collector is not None:
                 collector.close()
-            if db_sink is not None:
-                db_sink.close()
     return EXIT_OK
 
 

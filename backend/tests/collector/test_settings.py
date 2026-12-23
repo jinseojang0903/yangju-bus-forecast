@@ -3,7 +3,6 @@ from datetime import time
 from pathlib import Path
 
 from app.collector.collector import missing_target_ids, plan_calls, plan_problems
-from app.collector.db import build_raw_poll_sink
 from app.collector.schedule import validate_trial_interval
 from app.core.settings import (
     BACKEND_DIR,
@@ -15,7 +14,6 @@ from app.core.settings import (
     FORECAST_RULES,
     KST,
     LLM_LIMITS,
-    RAW_POLL_DB_SAVE_ENABLED,
     REPO_ROOT,
     YANGJU_ROUTES,
     ApiQuota,
@@ -165,12 +163,6 @@ def test_call_timeout_is_shorter_than_interval() -> None:
     assert all(
         call_timeout_sec(r.interval_sec) < r.interval_sec for r in COLLECT_TARGET.collect_routes
     )
-
-
-def test_db_save_is_off_even_with_database_url() -> None:
-    assert RAW_POLL_DB_SAVE_ENABLED is False
-    settings = make_settings(database_url="postgresql://user:pw@localhost:5432/db")
-    assert build_raw_poll_sink(settings) is None
 
 
 def test_plan_and_missing_ids() -> None:

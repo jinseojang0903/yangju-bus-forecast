@@ -2,8 +2,6 @@
 
 요청의 deadline 은 형식만 검증하고 쓰지 않는다. scenario 마다 마감이 정해져 있어야
 대안 상태(no_alternative 등)를 항상 같은 모양으로 재현할 수 있기 때문이다.
-TODO(backend-dev/2026-10-06): DB 저장소를 만들면 deps.get_repository 에서 교체하고 이 파일은
-FAKE_DATA=true 에서만 쓴다.
 """
 
 from uuid import UUID
@@ -64,11 +62,19 @@ class FakeRepository:
         station_id: str,
         destination_id: str,
         deadline: str | None,
-        scenario: str | None,
+    ) -> SnapshotResponse | None:
+        return self.get_scenario_snapshot(station_id, destination_id, deadline, DEFAULT_SCENARIO)
+
+    def get_scenario_snapshot(
+        self,
+        station_id: str,
+        destination_id: str,
+        deadline: str | None,
+        scenario: str,
     ) -> SnapshotResponse | None:
         if station_id != BOARD_STATION_ID or destination_id != DESTINATION_ID:
             return None
-        return self._snapshots_by_scenario[scenario or DEFAULT_SCENARIO]
+        return self._snapshots_by_scenario[scenario]
 
     def find_snapshot(self, snapshot_id: UUID) -> SnapshotResponse | None:
         return self._snapshots_by_id.get(snapshot_id)

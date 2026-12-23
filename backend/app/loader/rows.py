@@ -14,7 +14,7 @@ from typing import Any, Final
 
 from app.collector.collector import MODE_ONCE, MODE_RUN, MODE_TRIAL
 from app.collector.gbis import normalize_result_code
-from app.collector.schedule import is_holiday as is_korean_holiday
+from app.core.holidays import is_service_holiday as _is_service_holiday
 from app.core.settings import (
     COLLECT_TARGET,
     GBIS_BUS_ARRIVAL,
@@ -400,14 +400,8 @@ def operation_kind(modes: Mapping[str, int]) -> str:
 
 
 def is_service_holiday(day: date) -> bool:
-    """날짜 분류(service_day.is_holiday)의 공휴일 판정.
-
-    공휴일 라이브러리(수집기가 JSONL 에 쓰는 판정)와 설정 공휴일 목록(SERVICE_HOURS.holidays) 중
-    하나라도 해당하면 true 다(service_day.is_holiday 주석: 기준은 설정 모듈).
-    raw_poll·bus_position 의 is_holiday 는 수집 당시 플래그 그대로이고, 사례·평가 대상일은 이
-    값(service_day)으로 고른다.
-    """
-    return is_korean_holiday(day) or day in SERVICE_HOURS.holidays
+    """날짜 분류(service_day.is_holiday)의 공휴일 판정(app.core.holidays 위임)."""
+    return _is_service_holiday(day, SERVICE_HOURS)
 
 
 def build_service_day(day: date, modes: Mapping[str, int]) -> ServiceDayRow:

@@ -97,6 +97,12 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: Verify generated API types match OpenAPI schema
+        working-directory: frontend
+        run: |
+          npm run gen:api-types
+          git diff --exit-code src/api/generated.ts
+
       - name: Run tests (Vitest)
         working-directory: frontend
         run: npm run test

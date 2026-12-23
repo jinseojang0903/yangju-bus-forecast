@@ -178,3 +178,36 @@ def test_docs_and_openapi_are_served(client: TestClient) -> None:
             assert "422" not in operation["responses"]
     assert "HTTPValidationError" not in schema["components"]["schemas"]
     assert "400" in paths["/api/v1/snapshot"]["get"]["responses"]
+
+
+# ---------------------------------------------------------------------------
+# X-Request-ID & lifespan
+# ---------------------------------------------------------------------------
+def test_request_id_is_generated_and_propagated(client: TestClient) -> None:
+    generated = client.get(f"{API}/stations").headers.get("x-request-id")
+    assert generated is not None and len(generated) == 32
+
+    preserved = client.get(
+        f"{API}/stations", headers={"X-Request-ID": "req-abc_123.45"}
+    ).headers.get("x-request-id")
+    assert preserved == "req-abc_123.45"
+
+
+def test_unsafe_request_id_is_replaced(client: TestClient) -> None:
+    unsafe = "bad id with <script>!"
+    returned = client.get(f"{API}/stations", headers={"X-Request-ID": unsafe}).headers.get(
+        "x-request-id"
+    )
+    assert returned is not None and returned != unsafe and len(returned) == 32
+
+
+def test_lifespan_logs_startup_and_shutdown(
+    app_factory: AppFactory, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="app.main")
+    with TestClient(app_factory()):
+        pass
+
+    messages = [r.getMessage() for r in caplog.records]
+    assert any("api_started" in m for m in messages)
+    assert any("api_stopped" in m for m in messages)

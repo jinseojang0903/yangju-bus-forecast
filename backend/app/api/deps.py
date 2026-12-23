@@ -8,14 +8,14 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from app.core.errors import RateLimitedError
-from app.core.ratelimit import RateLimiter
+from app.core.ratelimit import RateLimitBackend
 from app.core.settings import API_RATE_LIMITS, KST, RateLimitRule, Settings
 from app.repositories.base import ForecastRepository
 from app.repositories.collector_status import CollectorStatusRepository
-from app.repositories.route_positions import RoutePositionRepository
+from app.repositories.route_positions import RoutePositionRepository, RoutePositionStore
 from app.schemas.route_positions import RoutePositionsResponse
 from app.schemas.snapshot import SnapshotResponse
-from app.services.cache import TtlCache
+from app.services.cache import CacheBackend
 from app.services.health import HealthService
 from app.services.parse_query import ParseQueryService
 from app.services.route_positions import RoutePositionService
@@ -68,23 +68,23 @@ def get_snapshot_service(
     repository: Annotated[ForecastRepository, Depends(get_repository)],
     now: Annotated[datetime, Depends(get_now)],
 ) -> SnapshotService:
-    cache: TtlCache[SnapshotResponse | None] = request.app.state.snapshot_cache
+    cache: CacheBackend[SnapshotResponse | None] = request.app.state.snapshot_cache
     return SnapshotService(repository, cache, now)
 
 
 def get_route_position_repository(
     settings: Annotated[Settings, Depends(get_app_settings)],
-) -> RoutePositionRepository:
+) -> RoutePositionStore:
     """노선 지도용 수집 파일 저장소. FAKE_DATA 와 관계없이 실제 수집 파일을 읽는다(계약 4.8절)."""
     return RoutePositionRepository(settings.data_dir)
 
 
 def get_route_position_service(
     request: Request,
-    repository: Annotated[RoutePositionRepository, Depends(get_route_position_repository)],
+    repository: Annotated[RoutePositionStore, Depends(get_route_position_repository)],
     now: Annotated[datetime, Depends(get_now)],
 ) -> RoutePositionService:
-    cache: TtlCache[RoutePositionsResponse | None] = request.app.state.route_positions_cache
+    cache: CacheBackend[RoutePositionsResponse | None] = request.app.state.route_positions_cache
     return RoutePositionService(repository, cache, now)
 
 
@@ -120,7 +120,7 @@ def rate_limit(bucket: str, rules: Sequence[RateLimitRule]) -> Callable[[Request
     """경로 묶음(bucket)별 IP 호출 제한 의존성. 초과하면 RateLimitedError(429)."""
 
     async def dependency(request: Request) -> None:
-        limiter: RateLimiter = request.app.state.rate_limiter
+        limiter: RateLimitBackend = request.app.state.rate_limiter
         retry_after = limiter.hit(bucket, rules, _client_key(request))
         if retry_after is not None:
             raise RateLimitedError(retry_after)

@@ -5,6 +5,7 @@
 
 from datetime import date, datetime, time, timedelta
 
+from app.core.holidays import is_service_holiday
 from app.core.settings import (
     COLLECT_TARGET,
     COLLECT_WINDOW,
@@ -33,8 +34,8 @@ def is_service_day(
     window: CollectWindow = COLLECT_WINDOW,
     hours: ServiceHours = SERVICE_HOURS,
 ) -> bool:
-    """예보하는 날: 수집 요일(평일)이고 설정의 공휴일 목록에 없다."""
-    return day.weekday() in window.weekdays and day not in hours.holidays
+    """예보하는 날: 수집 요일(평일)이고 법정·설정 공휴일이 아니다."""
+    return day.weekday() in window.weekdays and not is_service_holiday(day, hours)
 
 
 def in_forecast_hours(station_arrival_at: datetime, hours: ServiceHours = SERVICE_HOURS) -> bool:

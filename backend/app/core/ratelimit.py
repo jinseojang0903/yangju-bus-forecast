@@ -11,8 +11,16 @@ import threading
 import time
 from collections import OrderedDict, deque
 from collections.abc import Callable, Sequence
+from typing import Protocol
 
 from app.core.settings import API_RATE_LIMITS, RateLimitRule
+
+
+class RateLimitBackend(Protocol):
+    """호출 제한 저장소 인터페이스(단일 프로세스 메모리 또는 Redis 등 교체 가능)."""
+
+    def hit(self, bucket: str, rules: Sequence[RateLimitRule], client_key: str) -> int | None: ...
+
 
 logger = logging.getLogger(__name__)
 
