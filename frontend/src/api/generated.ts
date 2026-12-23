@@ -20,6 +20,16 @@ export interface Alternatives {
   switchSuggested: boolean;
 }
 
+export interface BacktestLeadComparison {
+  baselineBrier: number | null;
+  caseMethod: MethodMetricsItem;
+  leadTimeMin: 5 | 10 | 15;
+  probabilityCoverage: number | null;
+  routeName: string;
+  simpleMethod: MethodMetricsItem;
+  targets: number;
+}
+
 export interface Bus {
   arrivalEstimateSource: "predict_time_sec" | "predict_time_min" | "timetable" | null;
   currentSeats: number | null;
@@ -88,6 +98,16 @@ export interface HealthResponse {
   status: "ok" | "degraded" | "idle";
 }
 
+export interface MethodMetricsItem {
+  brier: number | null;
+  fn: number;
+  fp: number;
+  precision: number | null;
+  recall: number | null;
+  tn: number;
+  tp: number;
+}
+
 export interface ParseQueryRequest {
   text: string;
 }
@@ -105,10 +125,29 @@ export interface ParsedQuery {
   station: string | null;
 }
 
+export interface PublishCriteriaSummary {
+  alertPrecisionMin: number;
+  alertRecallMin: number;
+  calibrationErrorMaxPp: number;
+  fieldMatchMin: number;
+}
+
 export interface Recommended {
   reasonCode: "lowest_risk" | "earliest_among_equal_risk";
   routeId: string;
   vehicleId: string | null;
+}
+
+export interface ReportSummaryResponse {
+  backtest: BacktestLeadComparison[];
+  isSampleData: boolean;
+  periodEnd: string;
+  periodStart: string;
+  publishCriteria: PublishCriteriaSummary;
+  rulesVersion: string;
+  stationId: string;
+  stationName: string;
+  timeBins: TimeBinNoSeatItem[];
 }
 
 export interface RouteItem {
@@ -188,6 +227,18 @@ export interface StationListResponse {
 export interface StationRoutesResponse {
   destinations: DestinationItem[];
   stationId: string;
+}
+
+export interface TimeBinNoSeatItem {
+  confirmedTrips: number;
+  isLowSample: boolean;
+  routeId: string;
+  routeName: string;
+  timeBin: string;
+  totalTrips: number;
+  unconfirmedRate: number | null;
+  zeroSeatRate: number | null;
+  zeroSeatTrips: number;
 }
 
 export interface VehiclePositionItem {
