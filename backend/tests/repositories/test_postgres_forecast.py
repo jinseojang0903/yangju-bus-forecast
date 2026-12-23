@@ -16,6 +16,7 @@ from app.core.rules import CASE_FEATURE_RULE_VERSION, LABEL_RULE_VERSION, RULES_
 from app.core.settings import Settings
 from app.loader.store import connect_kwargs
 from app.repositories.postgres import PostgresForecastRepository
+from app.repositories.reports import PostgresReportRepository
 
 INTEGRATION_URL_ENV = "LOADER_TEST_DATABASE_URL"
 MARKER_TABLE = "public._loader_test_marker"
@@ -305,3 +306,11 @@ def test_postgres_repository_end_to_end(pg_repo: PostgresForecastRepository) -> 
         fallback_reason=None,
     )
     assert pg_repo.count_llm_calls_today(datetime.now(KST)) >= 1
+
+    # PostgresReportRepository 실측 집계 쿼리 실행 검증
+    url = os.environ[INTEGRATION_URL_ENV].strip()
+    require_ssl = os.environ.get("LOADER_TEST_REQUIRE_SSL", "1") != "0"
+    report = PostgresReportRepository(url, require_ssl=require_ssl).get_summary()
+    assert report.is_sample_data is False
+    assert report.station_id == BOARD_STATION_ID
+    assert any(b.route_name == "G1300" and b.zero_seat_trips == 18 for b in report.time_bins)
