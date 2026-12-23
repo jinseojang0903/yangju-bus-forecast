@@ -104,7 +104,7 @@ flowchart LR
 공모전 수상 이후 포트폴리오·실서비스 완성도를 높이기 위해 단계별 고도화를 진행 중입니다.
 
 - [x] **Phase 0 (기반 정돈)**: 미머지 PR 통합(`app.loader`, `loader_writer` 역할, 수집 상태 배지 UI), 일반 PostgreSQL 호환 마이그레이션 가드, Docker/Compose, GitHub Actions CI, README·문서 정비
-- [ ] **Phase 1 (구조 리팩토링)**: `settings.py`·`collector.py` 책임 분리, `Repository`↔`Service` 도메인 계층 분리, OpenAPI → TypeScript 자동 타입 생성
+- [x] **Phase 1 (구조 리팩토링)**: `settings.py`·`collector.py` 책임 분리, 공휴일 판정 단일화, 죽은 DB 스텁 제거, `Repository`↔`Service`·`Cache`/`RateLimit` 프로토콜 분리, FastAPI `lifespan`·`X-Request-ID`, OpenAPI → TypeScript 자동 타입 생성, 지도 타일 환경변수화
 - [ ] **Phase 2 (실데이터 예보 & Guardrailed LLM)**: `forecast_bus`·`segment_p90`·`PostgresForecastRepository` 연결, LLM 5단계 출력 검증기 및 자동 폴백(F08) 구현
 - [ ] **Phase 3 (시각화 & 라이브 데모)**: 인터랙티브 데모 시나리오 스위처, 정류장×30분대 무좌석 리포트·백테스트 대시보드, E2E 테스트 및 라이브 배포
 

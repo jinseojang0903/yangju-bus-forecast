@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { Map as LeafletMap } from "leaflet";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { resolveTileConfig } from "./LeafletRouteMap";
 import { RouteMap } from "./RouteMap";
 import type { RouteMapProps } from "./types";
 
@@ -125,5 +126,37 @@ describe("RouteMap (Leaflet)", () => {
     const { unmount } = await renderMap();
     unmount();
     expect(remove).toHaveBeenCalled();
+  });
+});
+
+describe("resolveTileConfig", () => {
+  it("환경변수가 없으면 기본 OpenStreetMap 타일을 쓴다", () => {
+    const config = resolveTileConfig({});
+    expect(config.url).toBe("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+    expect(config.attribution).toContain("OpenStreetMap");
+  });
+
+  it("https 또는 상대 경로(/) 타일 URL 과 저작권 문구를 반영한다", () => {
+    expect(
+      resolveTileConfig({
+        VITE_MAP_TILE_URL: "https://tiles.example.org/{z}/{x}/{y}.png",
+        VITE_MAP_TILE_ATTRIBUTION: "Custom Map",
+      }),
+    ).toEqual({
+      url: "https://tiles.example.org/{z}/{x}/{y}.png",
+      attribution: "Custom Map",
+    });
+    expect(resolveTileConfig({ VITE_MAP_TILE_URL: "/tiles/{z}/{x}/{y}.png" }).url).toBe(
+      "/tiles/{z}/{x}/{y}.png",
+    );
+  });
+
+  it("허용되지 않은 스킴(http, javascript 등)은 기본 타일로 되돌린다", () => {
+    expect(resolveTileConfig({ VITE_MAP_TILE_URL: "http://insecure.example/{z}.png" }).url).toBe(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    );
+    expect(resolveTileConfig({ VITE_MAP_TILE_URL: "javascript:alert(1)" }).url).toBe(
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    );
   });
 });

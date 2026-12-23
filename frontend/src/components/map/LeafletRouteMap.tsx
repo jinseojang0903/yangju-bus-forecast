@@ -24,13 +24,25 @@ import type {
 
 // react-leaflet(Hippocratic 라이선스)은 쓰지 않고 leaflet(BSD-2)만 직접 다룬다.
 
-// OpenStreetMap 타일(키 없음). 저작권 표기는 OSM 이용 조건상 반드시 보여야 한다.
-// 이 문자열은 Leaflet 이 HTML 로 넣으므로 고정 상수만 쓴다(서버·사용자 문자열 금지).
-// TODO(jsjang/2026-10-07): OSM 공용 타일은 시연용이다. 배포 전 다른 타일로 교체하거나 백엔드 프록시를 검토한다(팀 결정 대기).
-const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const TILE_ATTRIBUTION =
+// OpenStreetMap 기본 타일(키 없음). 배포 환경에서는 VITE_MAP_TILE_URL 로 타일 서버나
+// 백엔드 프록시 경로(/tiles/{z}/{x}/{y}.png 등)를 주입할 수 있다.
+const DEFAULT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const DEFAULT_TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const TILE_MAX_ZOOM = 19;
+
+export function resolveTileConfig(env: {
+  VITE_MAP_TILE_URL?: string;
+  VITE_MAP_TILE_ATTRIBUTION?: string;
+}): { url: string; attribution: string } {
+  const rawUrl = env.VITE_MAP_TILE_URL?.trim();
+  const isSafeUrl = Boolean(rawUrl && (rawUrl.startsWith("https://") || rawUrl.startsWith("/")));
+  const rawAttribution = env.VITE_MAP_TILE_ATTRIBUTION?.trim();
+  return {
+    url: isSafeUrl && rawUrl ? rawUrl : DEFAULT_TILE_URL,
+    attribution: rawAttribution || DEFAULT_TILE_ATTRIBUTION,
+  };
+}
 
 /** 점 하나만 맞출 때 너무 확대되지 않게 */
 const FIT_MAX_ZOOM = 15;
@@ -128,7 +140,8 @@ export default function LeafletRouteMap({
     const container = containerRef.current;
     if (!container) return;
     const map = createMap(container, { scrollWheelZoom: false });
-    tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: TILE_MAX_ZOOM }).addTo(map);
+    const tile = resolveTileConfig(import.meta.env);
+    tileLayer(tile.url, { attribution: tile.attribution, maxZoom: TILE_MAX_ZOOM }).addTo(map);
     const overlay = layerGroup().addTo(map);
     fitTo(map, focusRef.current);
     mapRef.current = map;

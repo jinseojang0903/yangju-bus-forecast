@@ -4,7 +4,7 @@
     "enabled": false
   },
   "files": {
-    "includes": ["**", "!**/node_modules", "!**/dist", "!**/coverage"]
+    "includes": ["**", "!**/node_modules", "!**/dist", "!**/coverage", "!**/src/api/generated.ts"]
   },
   "formatter": {
     "enabled": true,
