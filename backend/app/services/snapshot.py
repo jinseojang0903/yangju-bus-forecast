@@ -7,9 +7,9 @@ from datetime import datetime
 from uuid import UUID
 
 from app.core.errors import NotFoundError
-from app.repositories.base import ForecastRepository
+from app.repositories.base import ForecastRepository, ScenarioSnapshotRepository
 from app.schemas.snapshot import ExplanationResponse, SnapshotResponse
-from app.services.cache import TtlCache
+from app.services.cache import CacheBackend
 
 # 뼈대 단계 고정 문구(계약 4.5절). 숫자를 담지 않고, 3문장 이내, 단정 표현 없음.
 FALLBACK_EXPLANATION_TEXT = (
@@ -21,7 +21,7 @@ class SnapshotService:
     def __init__(
         self,
         repository: ForecastRepository,
-        cache: TtlCache[SnapshotResponse | None],
+        cache: CacheBackend[SnapshotResponse | None],
         now: datetime,
     ) -> None:
         self._repository = repository
@@ -50,7 +50,11 @@ class SnapshotService:
         """
 
         def compute() -> SnapshotResponse | None:
-            return self._repository.get_snapshot(station_id, destination_id, deadline, scenario)
+            if scenario is not None and isinstance(self._repository, ScenarioSnapshotRepository):
+                return self._repository.get_scenario_snapshot(
+                    station_id, destination_id, deadline, scenario
+                )
+            return self._repository.get_snapshot(station_id, destination_id, deadline)
 
         key = (station_id, destination_id, deadline, scenario)
         snapshot = self._cache.get_or_set(key, compute, self._cache_ttl)

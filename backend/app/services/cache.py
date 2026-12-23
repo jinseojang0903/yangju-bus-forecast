@@ -12,9 +12,20 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Hashable
-from typing import Any
+from typing import Any, Protocol
 
 from app.core.settings import SNAPSHOT_CACHE_MAX_ENTRIES, SNAPSHOT_CACHE_TTL_SEC
+
+
+class CacheBackend[T](Protocol):
+    """스냅샷·노선 위치 캐시 인터페이스(단일 프로세스 메모리 또는 Redis 등 교체 가능)."""
+
+    def get_or_set(
+        self,
+        key: Hashable,
+        compute: Callable[[], T],
+        ttl_for: Callable[[T], float | None] | None = None,
+    ) -> T: ...
 
 
 class _Flight:

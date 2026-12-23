@@ -19,7 +19,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from app.collector.gbis import as_list, normalize_result_code
 from app.collector.storage import raw_poll_path
@@ -318,6 +318,16 @@ def find_latest_positions_in_file(
                 path.parent.name,
                 skipped_lines,
             )
+
+
+class RoutePositionStore(Protocol):
+    """노선 정류장 좌표·최신 차량 위치 저장소 인터페이스(수집 파일 또는 DB 구현 교체 가능)."""
+
+    def load_route_stations(self, route_id: str) -> RouteStations | None: ...
+
+    def find_latest_positions(
+        self, route_id: str, today: date, *, lookback_days: int, include_trial: bool
+    ) -> LatestPositions | None: ...
 
 
 class RoutePositionRepository:

@@ -17,14 +17,14 @@ from app.core.settings import (
 )
 from app.forecast.service_time import is_stale, next_collect_boundary_at
 from app.labeling.records import PositionRecord
-from app.repositories.route_positions import RoutePositionRepository, RouteStations
+from app.repositories.route_positions import RoutePositionStore, RouteStations
 from app.schemas.common import VehicleState
 from app.schemas.route_positions import (
     RoutePositionsResponse,
     RouteStationItem,
     VehiclePositionItem,
 )
-from app.services.cache import TtlCache
+from app.services.cache import CacheBackend
 
 _STATE_BY_CODE: dict[int, VehicleState] = {1: "arrived", 2: "departed", 0: "passing"}
 _SUPPORTED_ROUTES: dict[str, TargetRoute] = {
@@ -68,8 +68,8 @@ def stops_to_target(vehicle_seq: int, target: int | None, state: VehicleState) -
 class RoutePositionService:
     def __init__(
         self,
-        repository: RoutePositionRepository,
-        cache: TtlCache[RoutePositionsResponse | None],
+        repository: RoutePositionStore,
+        cache: CacheBackend[RoutePositionsResponse | None],
         now: datetime,
     ) -> None:
         self._repository = repository
