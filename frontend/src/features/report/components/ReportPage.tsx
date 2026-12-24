@@ -26,6 +26,7 @@ function barToneClass(item: TimeBinNoSeatItem): string {
 /** 30분대 무좌석 도착 현황 및 방법 A vs 방법 B 백테스트 리포트(/report, F10). */
 export function ReportPage() {
   const titleId = useId();
+  const kpiId = useId();
   const heatmapId = useId();
   const backtestId = useId();
   const criteriaId = useId();
@@ -57,15 +58,36 @@ export function ReportPage() {
     selectedRoute && routeNames.includes(selectedRoute) ? selectedRoute : (routeNames[0] ?? null);
   const routeBins = activeRoute ? data.timeBins.filter((bin) => bin.routeName === activeRoute) : [];
 
+  const totalConfirmedTrips = data.timeBins.reduce((sum, bin) => sum + bin.confirmedTrips, 0);
+  const validRateBins = data.timeBins.filter(
+    (bin) => !bin.isLowSample && bin.zeroSeatRate !== null,
+  );
+  const peakBin =
+    validRateBins.length > 0
+      ? validRateBins.reduce((best, cur) =>
+          (cur.zeroSeatRate ?? 0) > (best.zeroSeatRate ?? 0) ? cur : best,
+        )
+      : null;
+  const recalls = data.backtest
+    .map((item) => item.caseMethod.recall)
+    .filter((value): value is number => value !== null);
+  const bestRecall = recalls.length > 0 ? Math.max(...recalls) : null;
+  const totalTargets = data.backtest.reduce((sum, item) => sum + item.targets, 0);
+
   return (
     <div className={styles.page}>
-      <section className={styles.card} aria-labelledby={titleId}>
+      <section className={styles.heroCard} aria-labelledby={titleId}>
+        <div className={styles.heroTop}>
+          <span className={styles.dataBadge}>
+            {data.isSampleData ? "샘플 집계" : "실데이터 DB 집계"}
+          </span>
+          <span className={styles.rulesTag}>규칙 {data.rulesVersion}</span>
+        </div>
         <h1 id={titleId} className={styles.title}>
           무좌석 현황 · 백테스트 리포트
         </h1>
         <p className={styles.meta}>
-          {data.stationName} 기준 · 집계 기간 {data.periodStart} ~ {data.periodEnd} · 규칙{" "}
-          {data.rulesVersion}
+          {data.stationName} 기준 · 집계 기간 {data.periodStart} ~ {data.periodEnd}
         </p>
         {data.isSampleData && (
           <Notice tone="info" title="시연용 샘플 집계">
@@ -77,26 +99,66 @@ export function ReportPage() {
         )}
       </section>
 
-      <section className={styles.card} aria-labelledby={heatmapId}>
-        <h2 id={heatmapId} className={styles.sectionTitle}>
-          30분대별 무좌석 도착 비율
+      <section aria-labelledby={kpiId} className={styles.kpiSection}>
+        <h2 id={kpiId} className={styles.visuallyHidden}>
+          핵심 지표 요약
         </h2>
-        {routeNames.length > 1 && (
-          <div className={styles.tabs} role="tablist" aria-label="노선 선택">
-            {routeNames.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                aria-selected={name === activeRoute}
-                className={cx(styles.tab, name === activeRoute && styles.tabActive)}
-                onClick={() => setSelectedRoute(name)}
-              >
-                {name}
-              </button>
-            ))}
+        <dl className={styles.kpiGrid}>
+          <div className={styles.kpiCard}>
+            <dt className={styles.kpiLabel}>분석 운행 편수</dt>
+            <dd className={styles.kpiValue}>{totalConfirmedTrips.toLocaleString("ko-KR")}회</dd>
+            <p className={styles.kpiSub}>유효 관측 라벨 확정 기준</p>
           </div>
-        )}
+          <div className={styles.kpiCard}>
+            <dt className={styles.kpiLabel}>최고 무좌석 시간대</dt>
+            <dd className={cx(styles.kpiValue, peakBin && styles.kpiDanger)}>
+              {peakBin
+                ? `${peakBin.timeBin}대 (${Math.round((peakBin.zeroSeatRate ?? 0) * 100)}%)`
+                : "표본 누적 중"}
+            </dd>
+            <p className={styles.kpiSub}>
+              {peakBin ? `${peakBin.routeName} 노선 기준` : "유효 표본 20건 이상 기준"}
+            </p>
+          </div>
+          <div className={styles.kpiCard}>
+            <dt className={styles.kpiLabel}>방법 B 최고 재현율</dt>
+            <dd className={cx(styles.kpiValue, styles.kpiPrimary)}>
+              {bestRecall !== null ? `재현율 ${Math.round(bestRecall * 100)}%` : "-"}
+            </dd>
+            <p className={styles.kpiSub}>사례 검색 기반 조기 경보</p>
+          </div>
+          <div className={styles.kpiCard}>
+            <dt className={styles.kpiLabel}>백테스트 평가 표본</dt>
+            <dd className={styles.kpiValue}>
+              {totalTargets > 0 ? `${totalTargets.toLocaleString("ko-KR")}건` : "-"}
+            </dd>
+            <p className={styles.kpiSub}>선행시간(5·10·15분) 합산</p>
+          </div>
+        </dl>
+      </section>
+
+      <section className={styles.card} aria-labelledby={heatmapId}>
+        <div className={styles.sectionHeader}>
+          <h2 id={heatmapId} className={styles.sectionTitle}>
+            30분대별 무좌석 도착 비율
+          </h2>
+          {routeNames.length > 1 && (
+            <div className={styles.tabs} role="tablist" aria-label="노선 선택">
+              {routeNames.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected={name === activeRoute}
+                  className={cx(styles.tab, name === activeRoute && styles.tabActive)}
+                  onClick={() => setSelectedRoute(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {routeBins.length === 0 ? (
           <p className={styles.meta}>아직 집계된 30분대 운행 기록이 없어요.</p>
         ) : (
@@ -114,7 +176,7 @@ export function ReportPage() {
                   </div>
                   <span className={styles.binValue}>
                     <strong>{formatPercent(bin.zeroSeatRate)}</strong>
-                    <span>
+                    <span className={styles.binRatio}>
                       ({bin.zeroSeatTrips}/{bin.confirmedTrips})
                     </span>
                     {bin.isLowSample && <span className={styles.lowSampleBadge}>표본 부족</span>}
@@ -204,7 +266,7 @@ function BacktestCard({ item }: { item: BacktestLeadComparison }) {
           </tr>
         </thead>
         <tbody>
-          <tr>
+          <tr className={styles.highlightRow}>
             <td className={styles.highlightMethod}>방법 B (사례 검색)</td>
             <td className={styles.highlightMethod}>{formatPercent(item.caseMethod.recall)}</td>
             <td className={styles.highlightMethod}>{formatPercent(item.caseMethod.precision)}</td>

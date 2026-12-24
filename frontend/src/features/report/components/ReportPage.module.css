@@ -1,59 +1,159 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .loading {
-  padding: 24px 12px;
+  padding: 36px 12px;
   text-align: center;
   color: var(--color-muted);
 }
 
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.heroCard,
 .card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: 14px;
+  padding: 18px 20px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.heroTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dataBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-risk-low-bg);
+  border: 1px solid #bbf7d0;
+  color: var(--color-risk-low);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.rulesTag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .title {
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .sectionTitle {
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .meta {
   font-size: 0.875rem;
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiSection {
+  display: block;
+}
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpiCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.kpiLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.kpiValue {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.kpiPrimary {
+  color: var(--color-primary);
+}
+
+.kpiDanger {
+  color: var(--color-risk-high);
+}
+
+.kpiSub {
+  font-size: 0.75rem;
+  color: var(--color-muted);
 }
 
 .tabs {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .tab {
-  padding: 6px 14px;
-  border: 1px solid var(--color-border);
+  padding: 5px 14px;
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
   background: var(--color-surface);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .tabActive {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-primary-text);
+  border-color: var(--color-bus-red);
+  background: var(--color-bus-red);
+  color: #ffffff;
 }
 
 .binList {
@@ -66,39 +166,39 @@
   display: grid;
   grid-template-columns: 56px 1fr auto;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .binTime {
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .barTrack {
-  height: 18px;
-  border-radius: var(--radius-small);
-  background: var(--color-bg);
+  height: 20px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
   overflow: hidden;
   border: 1px solid var(--color-border);
 }
 
 .barFill {
   height: 100%;
-  border-radius: var(--radius-small);
-  transition: width 0.2s ease;
+  border-radius: 999px;
+  transition: width 0.25s ease;
 }
 
 .toneHigh {
-  background: var(--color-risk-high);
+  background: linear-gradient(90deg, #e11d48 0%, var(--color-risk-high) 100%);
 }
 
 .toneMedium {
-  background: var(--color-risk-medium);
+  background: linear-gradient(90deg, #f59e0b 0%, var(--color-risk-medium) 100%);
 }
 
 .toneLow {
-  background: var(--color-risk-low);
+  background: linear-gradient(90deg, #22c55e 0%, var(--color-risk-low) 100%);
 }
 
 .toneMuted {
@@ -114,46 +214,53 @@
   white-space: nowrap;
 }
 
+.binRatio {
+  color: var(--color-muted);
+}
+
 .lowSampleBadge {
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--color-skeleton);
   color: var(--color-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 
 .leadList {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
 .leadCard {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-small);
-  background: var(--color-bg);
+  background: var(--color-surface-subtle);
 }
 
 .leadHeader {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
 }
 
 .leadTitle {
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .coverage {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .metricsTable {
@@ -165,9 +272,15 @@
 
 .metricsTable th,
 .metricsTable td {
-  padding: 6px 4px;
+  padding: 8px 6px;
   text-align: right;
   border-bottom: 1px solid var(--color-border);
+}
+
+.metricsTable th {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  font-weight: 700;
 }
 
 .metricsTable th:first-child,
@@ -179,35 +292,56 @@
   border-bottom: none;
 }
 
+.highlightRow {
+  background: var(--color-info-bg);
+}
+
 .highlightMethod {
-  font-weight: 700;
+  font-weight: 800;
   color: var(--color-primary);
 }
 
 .criteriaList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 .criteriaItem {
-  padding: 10px;
+  padding: 12px 14px;
   border-radius: var(--radius-small);
-  background: var(--color-bg);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
 }
 
 .criteriaLabel {
   font-size: 0.75rem;
+  font-weight: 600;
   color: var(--color-muted);
 }
 
 .criteriaValue {
-  font-size: 0.9375rem;
-  font-weight: 700;
+  margin-top: 2px;
+  font-size: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .footnote {
   font-size: 0.8125rem;
   color: var(--color-muted);
+}
+
+@media (min-width: 860px) {
+  .kpiGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .leadList {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+
+  .criteriaList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

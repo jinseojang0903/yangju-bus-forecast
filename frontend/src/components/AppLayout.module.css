@@ -1,62 +1,201 @@
 .shell {
-  max-width: 480px;
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
-  margin: 0 auto;
   background: var(--color-bg);
 }
 
 .header {
+  background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-accent) 100%);
+  color: #ffffff;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.headerInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 14px 16px;
+}
+
+.brandBlock {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 16px;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.brandRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .brand {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
   text-decoration: none;
+}
+
+.busIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--color-bus-red);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(220 38 38 / 40%);
+}
+
+.subRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.tagline {
+  font-size: 0.8125rem;
+  color: rgb(226 232 240 / 88%);
+}
+
+.awardPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(253 224 71 / 40%);
+  background: rgb(250 204 21 / 14%);
+  color: #fef08a;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .nav {
   display: flex;
   gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  border: 1px solid rgb(255 255 255 / 14%);
 }
 
 .navLink {
-  padding: 3px 10px;
+  padding: 5px 14px;
   border-radius: 999px;
-  border: 1px solid var(--color-border);
   font-size: 0.8125rem;
+  font-weight: 700;
+  color: rgb(226 232 240 / 90%);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.navLink:hover {
+  color: #ffffff;
+  background: rgb(255 255 255 / 12%);
+}
+
+.navLinkActive {
+  background: #ffffff;
+  color: var(--color-navy);
+  box-shadow: var(--shadow-sm);
+}
+
+.navLinkActive:hover {
+  background: #ffffff;
+  color: var(--color-navy);
+}
+
+.statusBand {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.statusInner {
+  max-width: var(--container-max);
+  margin: 0 auto;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 14px 40px;
+}
+
+.footer {
+  margin-top: auto;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.footerInner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: 14px 16px;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.opsLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.opsDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgb(22 163 74 / 18%);
+  flex: none;
+}
+
+.footerLinks {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footerLink {
   font-weight: 600;
   color: var(--color-muted);
   text-decoration: none;
 }
 
-.navLinkActive {
-  border-color: var(--color-primary);
-  background: var(--color-info-bg);
+.footerLink:hover {
   color: var(--color-primary);
+  text-decoration: underline;
 }
 
-.tagline {
-  font-size: 0.8125rem;
-  color: var(--color-muted);
-}
+@media (min-width: 860px) {
+  .headerInner {
+    padding: 16px 24px;
+  }
 
-.main {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px 12px 32px;
+  .main {
+    padding: 24px 24px 48px;
+    gap: 20px;
+  }
+
+  .footerInner {
+    padding: 16px 24px;
+  }
 }

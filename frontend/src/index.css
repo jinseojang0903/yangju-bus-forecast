@@ -1,41 +1,55 @@
-/* 리셋과 색 토큰만 둔다. 화면별 스타일은 CSS Modules 로 쓴다. */
+/* 전역 리셋과 디자인 토큰. 화면별 스타일은 CSS Modules 로 쓴다. */
 :root {
-  --color-bg: #f4f6f8;
+  --color-bg: #f1f5f9;
   --color-surface: #ffffff;
-  --color-text: #1b1f24;
-  --color-muted: #5b6470;
-  --color-border: #d3d9e0;
-  --color-primary: #1450b8;
+  --color-surface-subtle: #f8fafc;
+  --color-text: #0f172a;
+  --color-muted: #475569;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
   --color-primary-text: #ffffff;
-  --color-focus: #f0a400;
+  --color-focus: #f59e0b;
 
-  --color-risk-high: #a8201a;
-  --color-risk-high-bg: #fde8e6;
-  --color-risk-medium: #7a4b00;
-  --color-risk-medium-bg: #fff1d1;
-  --color-risk-low: #146c2e;
-  --color-risk-low-bg: #e2f4e7;
+  --color-navy: #0f172a;
+  --color-navy-accent: #1e3a8a;
+  --color-bus-red: #dc2626;
+  --color-bus-red-bg: #fef2f2;
 
-  --color-preliminary: #4a3a99;
-  --color-preliminary-bg: #ece8fb;
+  --color-risk-high: #be123c;
+  --color-risk-high-bg: #fff1f2;
+  --color-risk-medium: #b45309;
+  --color-risk-medium-bg: #fffbeb;
+  --color-risk-low: #15803d;
+  --color-risk-low-bg: #f0fdf4;
 
-  --color-info-bg: #eaf1fd;
-  --color-info-border: #7aa3e8;
-  --color-warning-bg: #fff6df;
-  --color-warning-border: #d89a00;
-  --color-highlight-bg: #fde8e6;
-  --color-highlight-border: #a8201a;
-  --color-skeleton: #e3e7ec;
+  --color-preliminary: #5b21b6;
+  --color-preliminary-bg: #f5f3ff;
 
-  --radius: 12px;
-  --radius-small: 6px;
+  --color-info-bg: #eff6ff;
+  --color-info-border: #93c5fd;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #f59e0b;
+  --color-highlight-bg: #fff1f2;
+  --color-highlight-border: #e11d48;
+  --color-skeleton: #e2e8f0;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 5%);
+  --shadow-md: 0 6px 18px rgb(15 23 42 / 7%), 0 2px 6px rgb(15 23 42 / 4%);
+  --radius: 16px;
+  --radius-small: 10px;
+  --container-max: 1040px;
 
   color: var(--color-text);
   background: var(--color-bg);
   font-family:
-    system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo",
+    "Malgun Gothic", "Noto Sans KR", sans-serif;
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -48,6 +62,7 @@
 body {
   margin: 0;
   min-width: 320px;
+  background: var(--color-bg);
 }
 
 h1,

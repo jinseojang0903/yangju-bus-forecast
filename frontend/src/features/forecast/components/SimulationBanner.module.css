@@ -1,11 +1,12 @@
 .banner {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 14px 16px;
   border: 2px solid var(--color-preliminary);
   border-radius: var(--radius);
-  background: var(--color-preliminary-bg);
+  background: linear-gradient(135deg, var(--color-preliminary-bg) 0%, #ffffff 100%);
+  box-shadow: 0 4px 14px rgb(91 33 182 / 10%);
 }
 
 .topRow {
@@ -19,7 +20,7 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 3px 11px;
   border-radius: 999px;
   background: var(--color-preliminary);
   color: #ffffff;
@@ -28,7 +29,7 @@
 }
 
 .exitButton {
-  padding: 5px 12px;
+  padding: 6px 14px;
   border: 1px solid var(--color-preliminary);
   border-radius: 999px;
   background: var(--color-surface);
@@ -36,6 +37,9 @@
   font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .exitButton:hover {
@@ -64,14 +68,22 @@
 }
 
 .pill {
-  padding: 5px 10px;
-  border: 1px solid var(--color-border);
+  padding: 5px 12px;
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
   background: var(--color-surface);
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-text);
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.pill:hover {
+  border-color: var(--color-preliminary);
 }
 
 .pillActive {
