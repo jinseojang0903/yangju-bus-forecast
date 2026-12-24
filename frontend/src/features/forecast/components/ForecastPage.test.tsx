@@ -157,4 +157,45 @@ describe("ForecastPage", () => {
     renderApp("/forecast");
     expect(await screen.findByText("조회 조건이 없어요")).toBeInTheDocument();
   });
+
+  it("운영 외 시간 안내에서 시뮬레이션 체험 모드로 진입·전환하고 실시간 모드로 복귀할 수 있다", async () => {
+    const fetchMock = mockSnapshotApi(outsideCollectionSnapshot());
+    const { user } = renderApp(FORECAST_URL);
+
+    expect(await screen.findByText("지금은 예보 시간이 아니에요")).toBeInTheDocument();
+    const callsBeforeSim = requestedUrls(fetchMock).length;
+
+    await user.click(screen.getByRole("button", { name: "출근 시간대 시뮬레이션 체험하기" }));
+
+    expect(await screen.findByText("시뮬레이션 체험 중")).toBeInTheDocument();
+    const g1300 = screen.getByRole("article", { name: "G1300 버스" });
+    expect(within(g1300).getByText("24회 중 18회")).toBeInTheDocument();
+    expect(screen.getByText(SWITCH_SUGGESTION_TITLE)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "G1300 노선 지도" })).toBeInTheDocument();
+
+    // 시뮬레이션 전환 중에는 실시간 API 를 추가로 호출하지 않는다
+    await user.click(screen.getByRole("button", { name: "근거 부족" }));
+    expect(screen.getByText(FORECAST_STATUS_TEXT.insufficient_cases.title)).toBeInTheDocument();
+    expect(requestedUrls(fetchMock).length).toBe(callsBeforeSim);
+
+    // 실시간 데이터로 복귀하면 원래 운영 외 시간 실데이터 화면으로 돌아간다
+    await user.click(screen.getByRole("button", { name: "실시간 데이터로 돌아가기" }));
+    expect(await screen.findByText("지금은 예보 시간이 아니에요")).toBeInTheDocument();
+    expect(screen.queryByText("시뮬레이션 체험 중")).toBeNull();
+  });
+
+  it("simulate 쿼리로 직접 진입하면 실시간 API 호출 없이 시뮬레이션 화면을 렌더링한다", async () => {
+    const fetchMock = mockFetch([]);
+    renderApp("/forecast?simulate=published");
+
+    expect(await screen.findByText("시뮬레이션 체험 중")).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "G1300 버스" })).toBeInTheDocument();
+    expect(screen.queryByText("예비")).toBeNull();
+    expect(
+      requestedUrls(fetchMock).filter((url) => url.pathname.startsWith("/api/v1/snapshot")),
+    ).toHaveLength(0);
+    expect(
+      requestedUrls(fetchMock).filter((url) => url.pathname.startsWith("/api/v1/routes")),
+    ).toHaveLength(0);
+  });
 });

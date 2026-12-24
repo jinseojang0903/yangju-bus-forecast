@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SERVICE_OUTSIDE_TITLE, SERVICE_STATE_TEXT } from "../../../lib/labels";
 import { ServiceNotice } from "./ServiceNotice";
 
@@ -49,5 +50,25 @@ describe("ServiceNotice", () => {
       </MemoryRouter>,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("onStartSimulation 이 주어지면 출근 시간대 시뮬레이션 체험 버튼을 표시하고 클릭을 전달한다", async () => {
+    const user = userEvent.setup();
+    const onStartSimulation = vi.fn();
+    render(
+      <MemoryRouter>
+        <ServiceNotice
+          service={{
+            state: "outside_collection",
+            message: "지금은 예보 시간이 아니에요",
+            nextForecastStartAt: "2026-10-08T05:45:00+09:00",
+          }}
+          onStartSimulation={onStartSimulation}
+        />
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "출근 시간대 시뮬레이션 체험하기" }));
+    expect(onStartSimulation).toHaveBeenCalledTimes(1);
   });
 });

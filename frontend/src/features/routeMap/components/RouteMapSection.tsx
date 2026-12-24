@@ -38,14 +38,20 @@ import {
 } from "../positions";
 import styles from "./RouteMapSection.module.css";
 
+interface RouteMapSectionProps {
+  snapshot: SnapshotResponse;
+  simulatedPositions?: Readonly<Record<string, RoutePositionsResponse>>;
+}
+
 /**
  * 예보 화면의 노선 지도(계약 4.8, 8장 '예보(지도)'). 스냅샷에 나온 노선(수집 시간 밖이면 4.3 기준정보 노선)
  * 중 고른 한 노선의 최신 수집 위치만 받아 보여 준다. 위치 조회가 실패해도 이 영역 안에서만 안내하고 화면 전체는 그대로 둔다.
  */
-export function RouteMapSection({ snapshot }: { snapshot: SnapshotResponse }) {
+export function RouteMapSection({ snapshot, simulatedPositions }: RouteMapSectionProps) {
   const headingId = useId();
+  const isSimulated = simulatedPositions !== undefined;
   // 수집 시간 밖에는 스냅샷에 버스가 없을 수 있다. 그때만 정류장 기준정보에서 노선을 가져온다.
-  const needsStationRoutes = routesFromSnapshot(snapshot).length === 0;
+  const needsStationRoutes = !isSimulated && routesFromSnapshot(snapshot).length === 0;
   const stationRoutes = useStationRoutes(needsStationRoutes ? snapshot.station.stationId : null);
   const routes = routesForMap(snapshot, stationRoutes.data);
 
@@ -58,8 +64,10 @@ export function RouteMapSection({ snapshot }: { snapshot: SnapshotResponse }) {
   const results = useRoutePositions(
     routes.map((route) => route.routeId),
     activeRoute?.routeId,
+    isSimulated,
   );
   const activeResult = results[activeIndex];
+  const simulatedData = activeRoute ? simulatedPositions?.[activeRoute.routeId] : undefined;
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
@@ -72,7 +80,9 @@ export function RouteMapSection({ snapshot }: { snapshot: SnapshotResponse }) {
           {routes.map((route, index) => {
             // 400·404 를 받은 노선은 다시 불러도 같으므로 고를 수 없게 한다. 받기 전에는 알 수 없어 고를 수 있다.
             // disabled 대신 aria-disabled 를 써서, 누른 직후 404 가 와도 키보드 초점이 사라지지 않게 한다.
-            const isUnavailable = isPermanentPositionsError(results[index]?.error);
+            const isUnavailable = isSimulated
+              ? !simulatedPositions?.[route.routeId]
+              : isPermanentPositionsError(results[index]?.error);
             return (
               <button
                 key={route.routeId}
@@ -93,7 +103,17 @@ export function RouteMapSection({ snapshot }: { snapshot: SnapshotResponse }) {
           })}
         </fieldset>
       )}
-      {activeRoute && activeResult ? (
+      {activeRoute && isSimulated ? (
+        <RoutePositionsPanel
+          key={activeRoute.routeId}
+          route={activeRoute}
+          data={simulatedData}
+          error={null}
+          isPending={false}
+          isFetching={false}
+          onRetry={() => {}}
+        />
+      ) : activeRoute && activeResult ? (
         <RoutePositionsPanel
           key={activeRoute.routeId}
           route={activeRoute}
