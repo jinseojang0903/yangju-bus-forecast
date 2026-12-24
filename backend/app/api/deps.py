@@ -15,6 +15,10 @@ from app.llm.explainer import SnapshotExplainer
 from app.llm.query_parser import LlmQueryParser
 from app.repositories.base import ForecastRepository
 from app.repositories.collector_status import CollectorStatusRepository
+from app.repositories.demo_route_positions import (
+    DemoRoutePositionRepository,
+    FallbackRoutePositionRepository,
+)
 from app.repositories.reports import (
     FakeReportRepository,
     PostgresReportRepository,
@@ -100,8 +104,11 @@ def get_snapshot_service(
 def get_route_position_repository(
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> RoutePositionStore:
-    """노선 지도용 수집 파일 저장소. FAKE_DATA 와 관계없이 실제 수집 파일을 읽는다(계약 4.8절)."""
-    return RoutePositionRepository(settings.data_dir)
+    """노선 지도용 저장소. 실제 수집 파일을 우선 읽고, DEMO_ROUTE_MAP=true 면 샘플로 폴백."""
+    primary = RoutePositionRepository(settings.data_dir)
+    if settings.demo_route_map:
+        return FallbackRoutePositionRepository(primary, DemoRoutePositionRepository())
+    return primary
 
 
 def get_route_position_service(
