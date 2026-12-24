@@ -333,11 +333,7 @@ class PostgresPipelineBuilder:
                             feat.seats,
                             round(feat.headway_min, 2) if feat.headway_min is not None else None,
                             feat.computable,
-                            (
-                                feat.uncomputable_reason.value
-                                if feat.uncomputable_reason is not None
-                                else None
-                            ),
+                            feat.uncomputable_reason,
                             CASE_FEATURE_RULE_VERSION,
                         ),
                     )
