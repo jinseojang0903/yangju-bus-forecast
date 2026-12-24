@@ -13,6 +13,7 @@ import styles from "./ExplanationPanel.module.css";
 interface ExplanationPanelProps {
   snapshotId: SnapshotId;
   computedAt: Timestamp;
+  simulatedExplanation?: ExplanationResponse;
 }
 
 /**
@@ -23,7 +24,33 @@ interface ExplanationPanelProps {
  *   다르면 '준비 중'으로 조용히 둔다. 이때는 시점 불일치 안내를 띄우지 않는다.
  * - 새로 받은 설명의 시점이 실제로 어긋날 때만 불일치 안내를 띄운다.
  */
-export function ExplanationPanel({ snapshotId, computedAt }: ExplanationPanelProps) {
+export function ExplanationPanel({
+  snapshotId,
+  computedAt,
+  simulatedExplanation,
+}: ExplanationPanelProps) {
+  if (simulatedExplanation) {
+    return <StaticExplanationPanel explanation={simulatedExplanation} />;
+  }
+  return <LiveExplanationPanel snapshotId={snapshotId} computedAt={computedAt} />;
+}
+
+function StaticExplanationPanel({ explanation }: { explanation: ExplanationResponse }) {
+  const headingId = useId();
+  return (
+    <section className={styles.panel} aria-labelledby={headingId} aria-live="polite">
+      <h2 id={headingId} className={styles.heading}>
+        한눈에 보기
+      </h2>
+      <ExplanationText text={explanation.text} source={explanation.source} />
+    </section>
+  );
+}
+
+function LiveExplanationPanel({
+  snapshotId,
+  computedAt,
+}: Pick<ExplanationPanelProps, "snapshotId" | "computedAt">) {
   const headingId = useId();
   const { data, error, isPending, isPlaceholderData } = useExplanation(snapshotId);
 

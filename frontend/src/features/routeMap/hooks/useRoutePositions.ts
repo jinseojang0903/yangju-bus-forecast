@@ -20,8 +20,14 @@ function routePositionsQuery(routeId: RouteId, isActive: boolean) {
  * 고르지 않은 노선은 부르지 않지만, 전에 받은 응답·오류(404 등)는 결과에 그대로 남아 노선 버튼 표시에 쓴다.
  * 다시 조회하는 동안에도 이전 응답을 그대로 둔다.
  */
-export function useRoutePositions(routeIds: RouteId[], activeRouteId: RouteId | undefined) {
+export function useRoutePositions(
+  routeIds: RouteId[],
+  activeRouteId: RouteId | undefined,
+  disabled = false,
+) {
   return useQueries({
-    queries: routeIds.map((routeId) => routePositionsQuery(routeId, routeId === activeRouteId)),
+    queries: routeIds.map((routeId) =>
+      routePositionsQuery(routeId, !disabled && routeId === activeRouteId),
+    ),
   });
 }

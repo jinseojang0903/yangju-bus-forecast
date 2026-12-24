@@ -92,3 +92,19 @@
   flex-direction: column;
   gap: 8px;
 }
+
+.simPreviewRow {
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.simPreviewLink {
+  font-weight: 700;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.simPreviewLink:hover {
+  text-decoration: underline;
+}

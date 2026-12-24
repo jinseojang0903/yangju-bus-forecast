@@ -1,7 +1,11 @@
 import { useId } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { SnapshotRequest } from "../../../api/endpoints";
-import type { SnapshotResponse } from "../../../api/types";
+import type {
+  ExplanationResponse,
+  RoutePositionsResponse,
+  SnapshotResponse,
+} from "../../../api/types";
 import { ErrorMessage } from "../../../components/ErrorMessage";
 import { Notice } from "../../../components/Notice";
 import { AlternativesSection } from "../../alternatives/components/AlternativesSection";
@@ -10,22 +14,56 @@ import { ServiceNotice } from "../../status/components/ServiceNotice";
 import { SnapshotStaleNotice } from "../../status/components/SnapshotStaleNotice";
 import { busKey } from "../busForecast";
 import { useSnapshot } from "../hooks/useSnapshot";
+import {
+  getSimulatedExplanation,
+  getSimulatedRoutePositions,
+  getSimulatedSnapshot,
+  parseSimulationScenario,
+  type SimulationScenarioId,
+} from "../simulationData";
 import { readSnapshotRequest } from "../snapshotRequest";
 import { BusForecastCard } from "./BusForecastCard";
 import { DemoScenarioSwitcher } from "./DemoScenarioSwitcher";
 import { ExplanationPanel } from "./ExplanationPanel";
 import styles from "./ForecastPage.module.css";
+import { SimulationBanner } from "./SimulationBanner";
 import { SnapshotHeader } from "./SnapshotHeader";
 
 function isDemoMode(): boolean {
   return import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === "true";
 }
 
-/** /forecast?station=&destination=&deadline= (개발·데모 빌드에서는 &scenario= 도 받는다) */
+/** /forecast?station=&destination=&deadline= (운영 외 시간에는 &simulate= 체험 모드도 지원) */
 export function ForecastPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const demoEnabled = isDemoMode();
+  const simulationScenario = parseSimulationScenario(searchParams);
   const request = readSnapshotRequest(searchParams, demoEnabled);
+
+  const handleStartSimulation = (scenarioId: SimulationScenarioId = "example") => {
+    const next = new URLSearchParams(searchParams);
+    if (!next.get("station")) next.set("station", "235000392");
+    if (!next.get("destination")) next.set("destination", "jamsil");
+    if (!next.get("deadline")) next.set("deadline", "08:30");
+    next.set("simulate", scenarioId);
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleExitSimulation = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("simulate");
+    setSearchParams(next, { replace: true });
+  };
+
+  if (simulationScenario !== null) {
+    return (
+      <SimulatedForecastView
+        scenarioId={simulationScenario}
+        onSelectScenario={handleStartSimulation}
+        onExit={handleExitSimulation}
+      />
+    );
+  }
 
   if (!request) {
     return (
@@ -51,6 +89,37 @@ export function ForecastPage() {
       request={request}
       demoEnabled={demoEnabled}
       onSelectScenario={handleSelectScenario}
+      onStartSimulation={() => handleStartSimulation("example")}
+    />
+  );
+}
+
+function SimulatedForecastView({
+  scenarioId,
+  onSelectScenario,
+  onExit,
+}: {
+  scenarioId: SimulationScenarioId;
+  onSelectScenario: (scenarioId: SimulationScenarioId) => void;
+  onExit: () => void;
+}) {
+  const snapshot = getSimulatedSnapshot(scenarioId);
+  const explanation = getSimulatedExplanation(scenarioId);
+  const positions = getSimulatedRoutePositions(scenarioId);
+
+  return (
+    <ForecastContent
+      snapshot={snapshot}
+      isRefreshing={false}
+      topBanner={
+        <SimulationBanner
+          activeScenario={scenarioId}
+          onSelectScenario={onSelectScenario}
+          onExit={onExit}
+        />
+      }
+      simulatedExplanation={explanation}
+      simulatedPositions={positions}
     />
   );
 }
@@ -59,10 +128,12 @@ function ForecastView({
   request,
   demoEnabled,
   onSelectScenario,
+  onStartSimulation,
 }: {
   request: SnapshotRequest;
   demoEnabled: boolean;
   onSelectScenario: (scenarioId: string) => void;
+  onStartSimulation: () => void;
 }) {
   const { data: snapshot, error, isPending, isFetching, refetch } = useSnapshot(request);
   const retry = () => {
@@ -85,26 +156,63 @@ function ForecastView({
     );
   }
 
+  return (
+    <ForecastContent
+      snapshot={snapshot}
+      isRefreshing={isFetching}
+      error={error}
+      onRetry={retry}
+      onStartSimulation={onStartSimulation}
+      topBanner={
+        demoEnabled ? (
+          <DemoScenarioSwitcher
+            activeScenario={request.scenario ?? null}
+            onSelect={onSelectScenario}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
+function ForecastContent({
+  snapshot,
+  isRefreshing,
+  error,
+  onRetry,
+  topBanner,
+  onStartSimulation,
+  simulatedExplanation,
+  simulatedPositions,
+}: {
+  snapshot: SnapshotResponse;
+  isRefreshing: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+  topBanner?: React.ReactNode;
+  onStartSimulation?: () => void;
+  simulatedExplanation?: ExplanationResponse;
+  simulatedPositions?: Readonly<Record<string, RoutePositionsResponse>>;
+}) {
   const showAlternatives =
     snapshot.service.state === "in_service" || snapshot.alternatives.candidates.length > 0;
 
   return (
     <div className={styles.page}>
       <BackLink />
-      {demoEnabled && (
-        <DemoScenarioSwitcher
-          activeScenario={request.scenario ?? null}
-          onSelect={onSelectScenario}
-        />
-      )}
-      <SnapshotHeader snapshot={snapshot} isRefreshing={isFetching} />
+      {topBanner}
+      <SnapshotHeader snapshot={snapshot} isRefreshing={isRefreshing} />
       {/* 갱신이 실패해도 이전 숫자는 그대로 두고 위에 안내만 띄운다 */}
-      {error && <ErrorMessage error={error} onRetry={retry} compact />}
-      <ServiceNotice service={snapshot.service} />
+      {error && onRetry ? <ErrorMessage error={error} onRetry={onRetry} compact /> : null}
+      <ServiceNotice service={snapshot.service} onStartSimulation={onStartSimulation} />
       {snapshot.stale && <SnapshotStaleNotice dataUpdatedAt={snapshot.dataUpdatedAt} />}
       <BusList snapshot={snapshot} />
-      <RouteMapSection snapshot={snapshot} />
-      <ExplanationPanel snapshotId={snapshot.snapshotId} computedAt={snapshot.computedAt} />
+      <RouteMapSection snapshot={snapshot} simulatedPositions={simulatedPositions} />
+      <ExplanationPanel
+        snapshotId={snapshot.snapshotId}
+        computedAt={snapshot.computedAt}
+        simulatedExplanation={simulatedExplanation}
+      />
       {showAlternatives && <AlternativesSection snapshot={snapshot} />}
       <p className={styles.footnote}>
         숫자는 과거 비슷한 운행의 실제 결과 비율이며, 탑승을 보장하지 않아요. 규칙 버전{" "}

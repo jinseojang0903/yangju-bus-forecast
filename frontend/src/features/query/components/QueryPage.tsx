@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import type { DestinationId, ParseQueryResponse, StationId } from "../../../api/types";
 import { ErrorMessage } from "../../../components/ErrorMessage";
 import { toForecastSearch } from "../../forecast/snapshotRequest";
@@ -178,6 +178,19 @@ export function QueryPage() {
           <button type="submit" className={styles.primaryButton} disabled={!canSubmit}>
             예보 보기
           </button>
+          <p className={styles.simPreviewRow}>
+            출근 시간(06:30~09:30)이 아니어도{" "}
+            <Link
+              to={`/forecast?${toForecastSearch({
+                station: stationId ?? "235000392",
+                destination: destinationId ?? "jamsil",
+                deadline: toTimeOfDay(deadlineInput) ?? "08:30",
+              })}&simulate=example`}
+              className={styles.simPreviewLink}
+            >
+              출근 시간대 시뮬레이션 미리보기 →
+            </Link>
+          </p>
         </form>
       </section>
 

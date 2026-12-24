@@ -1,0 +1,81 @@
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid var(--color-preliminary);
+  border-radius: var(--radius);
+  background: var(--color-preliminary-bg);
+}
+
+.topRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-preliminary);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.exitButton {
+  padding: 5px 12px;
+  border: 1px solid var(--color-preliminary);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-preliminary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.exitButton:hover {
+  background: var(--color-preliminary);
+  color: #ffffff;
+}
+
+.notice {
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.activeDesc {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-preliminary);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pill {
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.pillActive {
+  border-color: var(--color-preliminary);
+  background: var(--color-preliminary);
+  color: #ffffff;
+}
