@@ -14,11 +14,13 @@ from app.llm.client import DailyQuotaTracker, LlmClient, LlmLogStore
 from app.llm.explainer import SnapshotExplainer
 from app.llm.query_parser import LlmQueryParser
 from app.repositories.base import ForecastRepository
-from app.repositories.collector_status import CollectorStatusRepository
+from app.repositories.collector_status import CollectorStatusRepository, CollectorStatusStore
 from app.repositories.demo_route_positions import (
     DemoRoutePositionRepository,
     FallbackRoutePositionRepository,
 )
+from app.repositories.postgres_collector_status import PostgresCollectorStatusRepository
+from app.repositories.postgres_route_positions import PostgresRoutePositionRepository
 from app.repositories.reports import (
     FakeReportRepository,
     PostgresReportRepository,
@@ -47,25 +49,27 @@ def get_now() -> datetime:
 
 
 def get_repository(request: Request) -> ForecastRepository:
-    """예보 저장소. 지금은 FAKE_DATA=true 일 때의 가짜 저장소뿐이다.
-
-    TODO(backend-dev/2026-10-06): DB 저장소(psycopg)를 만들면 FAKE_DATA=false 일 때 그것을
-    돌려준다. 그 전까지 FAKE_DATA=false 면 500(INTERNAL_ERROR)으로 답한다.
-    """
+    """예보 저장소. FAKE_DATA=true 면 FakeRepository, false 면 PostgresForecastRepository."""
     repository = request.app.state.repository
     if repository is None:
-        raise RuntimeError("FAKE_DATA=false 인데 DB 저장소가 아직 없다")
+        raise RuntimeError("FAKE_DATA=false 인데 DATABASE_URL 이 설정되지 않았다")
     return repository
 
 
 def get_collector_status_repository(
     settings: Annotated[Settings, Depends(get_app_settings)],
-) -> CollectorStatusRepository:
+) -> CollectorStatusStore:
+    """수집 상태 저장소. 실데이터 DB 모드면 raw_poll 테이블을, 아니면 로컬 status.json 을 읽는다."""
+    if not settings.fake_data and settings.has_database_url:
+        return PostgresCollectorStatusRepository(
+            settings.database_url.get_secret_value().strip(),
+            sslrootcert=settings.database_sslrootcert_path,
+        )
     return CollectorStatusRepository(settings.data_dir)
 
 
 def get_health_service(
-    repository: Annotated[CollectorStatusRepository, Depends(get_collector_status_repository)],
+    repository: Annotated[CollectorStatusStore, Depends(get_collector_status_repository)],
 ) -> HealthService:
     return HealthService(repository)
 
@@ -104,8 +108,20 @@ def get_snapshot_service(
 def get_route_position_repository(
     settings: Annotated[Settings, Depends(get_app_settings)],
 ) -> RoutePositionStore:
-    """노선 지도용 저장소. 실제 수집 파일을 우선 읽고, DEMO_ROUTE_MAP=true 면 샘플로 폴백."""
-    primary = RoutePositionRepository(settings.data_dir)
+    """노선 지도용 저장소.
+
+    - FAKE_DATA=false + DATABASE_URL: PostgreSQL(`route_station`·`bus_position`)을 우선 읽는다.
+    - 그 외: 로컬 수집 파일(`data/collected/`)을 우선 읽는다.
+    - DEMO_ROUTE_MAP=true 면 기본 저장소에 데이터가 없을 때 샘플 노선 지도로 폴백한다.
+    """
+    primary: RoutePositionStore
+    if not settings.fake_data and settings.has_database_url:
+        primary = PostgresRoutePositionRepository(
+            settings.database_url.get_secret_value().strip(),
+            sslrootcert=settings.database_sslrootcert_path,
+        )
+    else:
+        primary = RoutePositionRepository(settings.data_dir)
     if settings.demo_route_map:
         return FallbackRoutePositionRepository(primary, DemoRoutePositionRepository())
     return primary

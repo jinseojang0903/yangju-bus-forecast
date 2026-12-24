@@ -4,9 +4,10 @@
 """
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from app.collector.status import read_status_file, status_path
 
@@ -19,6 +20,15 @@ StatusFileState = Literal["missing", "unreadable", "ok"]
 class CollectorStatusRead:
     state: StatusFileState
     data: dict[str, Any] | None  # state 가 ok 일 때만
+    # None 이면 settings 의 전체 수집 대상(13개)을 검사한다.
+    # DB 적재 대상(G1300·1306·덕현초교 도착)만 모니터링하는 저장소는 대상 맵을 직접 넘긴다.
+    monitored_targets: Mapping[str, int] | None = None
+
+
+class CollectorStatusStore(Protocol):
+    """수집기 상태 읽기 인터페이스(로컬 status.json 또는 PostgreSQL raw_poll)."""
+
+    def read(self) -> CollectorStatusRead: ...
 
 
 class CollectorStatusRepository:
