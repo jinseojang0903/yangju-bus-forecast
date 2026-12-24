@@ -1,17 +1,19 @@
 .notice {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: 6px;
+  padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .heading {
   display: flex;
   align-items: center;
   gap: 8px;
+  font-size: 0.9375rem;
 }
 
 .symbol {
@@ -30,8 +32,9 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 0.9375rem;
+  gap: 6px;
+  font-size: 0.9rem;
+  line-height: 1.55;
 }
 
 .info {
@@ -48,5 +51,6 @@
 .highlight {
   background: var(--color-highlight-bg);
   border-color: var(--color-highlight-border);
-  border-width: 3px;
+  border-width: 2px;
+  box-shadow: 0 4px 14px rgb(225 29 72 / 12%);
 }

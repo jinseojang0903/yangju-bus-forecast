@@ -1,11 +1,18 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  padding: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
 }
 
 .heading {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .visuallyHidden {
@@ -21,33 +28,45 @@
   display: flex;
   gap: 6px;
   margin: 0;
-  padding: 0;
-  border: none;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface-subtle);
 }
 
 .routeButton {
   flex: 1;
-  min-height: 40px;
+  min-height: 38px;
   padding: 6px 12px;
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
-  color: var(--color-primary);
-  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-/* 고른 노선: 색 반전 + 굵은 밑줄로도 구분 */
+.routeButton:hover:not([aria-disabled="true"]) {
+  color: var(--color-text);
+  background: rgb(15 23 42 / 4%);
+}
+
+/* 고른 노선: 경기 광역버스 레드 강조 + 밑줄 병기 */
 .routeButton[aria-pressed="true"] {
-  background: var(--color-primary);
-  color: var(--color-primary-text);
+  background: var(--color-bus-red);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 /* 지도 없는 노선: 회색 점선 테두리 + '지도 없음' 글자 */
 .routeButton[aria-disabled="true"] {
-  border-color: var(--color-muted);
+  border-color: var(--color-border-strong);
   border-style: dashed;
   background: var(--color-skeleton);
   color: var(--color-muted);
@@ -56,83 +75,103 @@
 }
 
 .routeUnavailable {
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .collected {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
 
+.collected strong {
+  color: var(--color-text);
+}
+
 .refreshing {
-  color: var(--color-muted);
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
 .placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 120px;
+  min-height: 140px;
   padding: 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  background: var(--color-surface-subtle);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-small);
   color: var(--color-muted);
   text-align: center;
 }
 
 .recenter {
   align-self: flex-end;
-  min-height: 36px;
+  min-height: 34px;
   padding: 4px 12px;
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-small);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
   background: var(--color-surface);
   color: var(--color-primary);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 700;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.recenter:hover {
+  border-color: var(--color-primary);
+  background: var(--color-info-bg);
 }
 
 .approaching {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 14px;
-  background: var(--color-surface);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-small);
 }
 
 .subheading {
-  font-size: 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-text);
 }
 
 .vehicleList {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 
 .vehicleItem {
-  font-size: 0.9375rem;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.875rem;
 }
 
 .empty {
   color: var(--color-muted);
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 .seats {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .seatsAvailable {

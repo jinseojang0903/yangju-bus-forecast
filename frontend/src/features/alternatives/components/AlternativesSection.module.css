@@ -1,11 +1,13 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .heading {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .deadline {
@@ -14,69 +16,94 @@
 }
 
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 .candidate {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 16px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
 }
 
 .recommended {
-  border: 3px solid var(--color-primary);
+  border: 2px solid var(--color-primary);
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 42%);
+  box-shadow: 0 6px 18px rgb(29 78 216 / 12%);
 }
 
 .candidateTop {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
+/* 경기 광역버스 레드 캡슐 배지 */
 .routeName {
-  font-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: 7px;
+  background: var(--color-bus-red);
+  color: #ffffff;
+  font-size: 0.9375rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .recommendedBadge {
   display: inline-flex;
+  align-items: center;
   gap: 4px;
-  padding: 1px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: var(--color-primary);
   color: var(--color-primary-text);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
 .facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
+  gap: 10px 14px;
   font-size: 0.875rem;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .fact dt {
   color: var(--color-muted);
   font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .fact dd {
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .fact:last-child {
   grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
 }
 
 .missed {
   font-weight: 700;
+  color: var(--color-risk-high);
 }
 
 .riskLine {
@@ -88,9 +115,17 @@
 
 .noProbability {
   color: var(--color-muted);
+  font-weight: 500;
 }
 
 .muted {
   color: var(--color-muted);
   font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+@media (min-width: 720px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

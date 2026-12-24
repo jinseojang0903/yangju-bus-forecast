@@ -1,33 +1,63 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 12px;
+  padding: 16px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
 }
 
 .top {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
+  align-items: center;
+  gap: 6px 10px;
 }
 
+/* 경기 직행좌석 광역버스 레드 캡슐 배지 */
 .routeName {
-  font-size: 1.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 11px;
+  border-radius: 8px;
+  background: var(--color-bus-red);
+  color: #ffffff;
+  font-size: 1.0625rem;
   font-weight: 800;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 .arrival {
   font-variant-numeric: tabular-nums;
+  font-size: 0.9375rem;
+}
+
+.arrivalMin {
+  font-size: 1.0625rem;
+  color: var(--color-text);
+}
+
+.arrivalTime {
+  color: var(--color-muted);
 }
 
 .sourceTag {
-  padding: 0 6px;
+  padding: 2px 7px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
   color: var(--color-muted);
   font-size: 0.75rem;
 }
@@ -35,23 +65,33 @@
 .risk {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border-left: 6px solid var(--color-border);
+  gap: 8px;
+  padding: 12px 14px;
+  border-left: 5px solid var(--color-border);
   border-radius: var(--radius-small);
-  background: var(--color-bg);
+  background: var(--color-surface-subtle);
 }
 
 .high {
   border-left-color: var(--color-risk-high);
+  background: var(--color-risk-high-bg);
 }
 
 .medium {
   border-left-color: var(--color-risk-medium);
+  background: var(--color-risk-medium-bg);
 }
 
 .low {
   border-left-color: var(--color-risk-low);
+  background: var(--color-risk-low-bg);
+}
+
+.riskTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .riskHeading {
@@ -62,16 +102,64 @@
 }
 
 .riskTerm {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: var(--color-muted);
 }
 
+.pctCallout {
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.high .pctCallout {
+  color: var(--color-risk-high);
+}
+
+.medium .pctCallout {
+  color: var(--color-risk-medium);
+}
+
+.low .pctCallout {
+  color: var(--color-risk-low);
+}
+
+.meterTrack {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 9%);
+  overflow: hidden;
+}
+
+.meterFill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.meter_high {
+  background: var(--color-risk-high);
+}
+
+.meter_medium {
+  background: var(--color-risk-medium);
+}
+
+.meter_low {
+  background: var(--color-risk-low);
+}
+
 .cases {
-  font-size: 1rem;
+  font-size: 0.9375rem;
 }
 
 .cases strong {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .meta {
@@ -80,12 +168,57 @@
   font-variant-numeric: tabular-nums;
 }
 
+.seatRow {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.seatLow {
+  background: var(--color-bus-red-bg);
+  border-color: #fecaca;
+}
+
+.seatMid {
+  background: var(--color-info-bg);
+  border-color: #bfdbfe;
+}
+
+.seatPlentiful {
+  background: var(--color-risk-low-bg);
+  border-color: #bbf7d0;
+}
+
+.seatUnknown {
+  background: var(--color-surface-subtle);
+}
+
 .seats {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.seatCount {
+  font-size: 1rem;
+}
+
+.seatLow .seatCount {
+  color: var(--color-risk-high);
+}
+
+.seatMid .seatCount {
+  color: var(--color-primary);
+}
+
+.seatPlentiful .seatCount {
+  color: var(--color-risk-low);
 }
 
 .seatsEmphasis {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 
 .muted {
