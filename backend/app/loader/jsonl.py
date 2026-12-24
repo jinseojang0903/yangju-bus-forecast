@@ -73,6 +73,16 @@ class DayBatch:
     stats: DayStats
 
 
+@dataclass(frozen=True)
+class IncrementalRead:
+    """증분 읽기 결과: 이번 구간에서 읽은 묶음과 다음 시작 위치(바이트 오프셋·물리적 줄 번호)."""
+
+    batch: DayBatch
+    next_offset: int
+    next_line_no: int
+    reset: bool = False
+
+
 def iter_physical_lines(path: Path) -> Iterator[tuple[int, bytes, bool]]:
     """(줄 번호, 줄바꿈을 뗀 내용, 줄바꿈으로 끝났는지)를 한 줄씩. 파일을 통째로 읽지 않는다."""
     with path.open("rb") as fp:
@@ -81,6 +91,68 @@ def iter_physical_lines(path: Path) -> Iterator[tuple[int, bytes, bool]]:
                 yield line_no, raw.rstrip(b"\r\n"), True
             else:
                 yield line_no, raw, False
+
+
+def read_day_incremental(
+    data_dir: Path,
+    day: date,
+    *,
+    start_offset: int = 0,
+    start_line_no: int = 1,
+    include_trial: bool,
+    targets: LoadTargets,
+) -> IncrementalRead:
+    """그날 raw_poll.jsonl 을 start_offset 부터 증분으로 읽는다(실시간 DB 동기화용).
+
+    - 줄바꿈으로 끝난 완성 줄만 파싱하고 오프셋·줄 번호를 전진한다.
+    - 줄바꿈 없이 끝난 마지막 줄(수집기가 쓰는 중)은 건너뛰고 오프셋을 전진하지 않아
+      다음 주기에 완성된 줄을 같은 줄 번호로 안전하게 읽는다.
+    - 파일이 줄어들었으면(교체·초기화) 오프셋 0, 줄 번호 1부터 다시 읽고 reset=True 로 알린다.
+    """
+    stats = DayStats()
+    lines: list[ParsedLine] = []
+    path = raw_poll_path(data_dir, day)
+    if not path.is_file():
+        stats.file_exists = False
+        batch = DayBatch(
+            day=day,
+            jsonl_file=jsonl_file_name(day, RAW_POLL_FILENAME),
+            service_day=build_service_day(day, stats.modes),
+            lines=lines,
+            stats=stats,
+        )
+        return IncrementalRead(batch=batch, next_offset=0, next_line_no=1, reset=start_offset > 0)
+
+    file_size = path.stat().st_size
+    reset = file_size < start_offset
+    offset = 0 if reset else max(0, start_offset)
+    line_no = 1 if reset else max(1, start_line_no)
+
+    with path.open("rb") as fp:
+        fp.seek(offset)
+        while True:
+            raw = fp.readline()
+            if not raw:
+                break
+            stats.lines_read += 1
+            if not raw.endswith(b"\n"):
+                stats.partial_last_lines += 1
+                break
+            offset += len(raw)
+            content = raw.rstrip(b"\r\n")
+            parsed = _parse_line(content, line_no, include_trial, targets, stats)
+            if parsed is not None:
+                lines.append(parsed)
+            line_no += 1
+
+    batch = DayBatch(
+        day=day,
+        jsonl_file=jsonl_file_name(day, RAW_POLL_FILENAME),
+        service_day=build_service_day(day, stats.modes),
+        lines=lines,
+        stats=stats,
+    )
+    return IncrementalRead(batch=batch, next_offset=offset, next_line_no=line_no, reset=reset)
 
 
 def read_day(data_dir: Path, day: date, *, include_trial: bool, targets: LoadTargets) -> DayBatch:

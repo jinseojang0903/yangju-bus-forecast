@@ -59,6 +59,8 @@ RULES_VERSION: Final = "2026-10-06.1"
 CASE_FEATURE_RULE_VERSION: Final = "case-feature-v1"
 # trip_label.rule_version: 정답 라벨 규칙 해석(app/labeling/labels.py) 버전.
 LABEL_RULE_VERSION: Final = "f06-v1"
+# segment_time.rule_version: 구간 소요시간 판정 규칙 버전.
+SEGMENT_TIME_RULE_VERSION: Final = "segment-v1"
 # 화면에 쓸 선행시간 선택 규칙(계약 2.1절): 이미 시점이 지난 예보 중 가장 최근 것.
 LEAD_TIME_SELECTION_RULE: Final = "latest_issued"
 
