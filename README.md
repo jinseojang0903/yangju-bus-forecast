@@ -1,12 +1,13 @@
 # 탈 수 있을까? — 양주 광역버스 만차 예보 AI
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel&logoColor=white)](https://yangju-bus-forecast.vercel.app)
+[![Live Service](https://img.shields.io/badge/Live%20Service-Vercel-000000?logo=vercel&logoColor=white)](https://yangju-bus-forecast.vercel.app)
 [![CI](https://github.com/jinseojang0903/yangju-bus-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/jinseojang0903/yangju-bus-forecast/actions/workflows/ci.yml)
+![AWS EC2](https://img.shields.io/badge/AWS-EC2%20%2B%20EventBridge-FF9900?logo=amazonwebservices&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%2017-3ECF8E?logo=supabase&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.142-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **2026 양주시 미래인재 AI 공모전 최우수상 수상작** (SUB 02. 똑똑하고 편리한 양주)  
@@ -14,17 +15,26 @@
 
 ---
 
-## 라이브 데모 (Portfolio Demo)
+## 라이브 서비스 & 실시간 운영 현황
 
-설치 없이 브라우저에서 React 19 프론트엔드와 FastAPI 백엔드가 함께 동작하는 풀스택 데모를 바로 체험할 수 있습니다.
+**AWS EC2 수집기(Docker Compose + EventBridge 자동 스케줄러) → Supabase PostgreSQL 17 → Vercel 풀스택(React 19 + FastAPI Serverless)** 3단 클라우드 구성으로 실시간 운영 중입니다.
 
 | 바로가기 | URL | 설명 |
 |---|---|---|
-| **만차 예보 & 시연 스위처** | https://yangju-bus-forecast.vercel.app | 정류장·도착 마감 조건 조회, 6가지 시나리오 원클릭 전환, 실시간 노선 지도 |
-| **무좌석 현황 · 백테스트 리포트** | https://yangju-bus-forecast.vercel.app/report | G1300/1306 30분대 무좌석 히트맵, 방법 A vs B 백테스트 성능 비교, 게시 기준 |
-| **API 문서 (Swagger UI)** | https://yangju-bus-forecast.vercel.app/docs | FastAPI OpenAPI 스펙 및 라이브 API 테스트 |
+| **실시간 만차 예보 서비스** | https://yangju-bus-forecast.vercel.app | 평일 출근 시간대(`06:30~09:30` KST) 실시간 만차 위험 예보·대안 추천·노선 지도 (운영 외 시간에는 안내 화면 및 다음 예보 시작 시각 표시) |
+| **실데이터 무좌석 · 백테스트 리포트** | https://yangju-bus-forecast.vercel.app/report | 실제 수집·적재된 DB 기반(`isSampleData: false`) 30분대 무좌석 히트맵, 방법 A vs B 백테스트 성능 비교, 게시 기준 |
+| **API 문서 (Swagger UI)** | https://yangju-bus-forecast.vercel.app/docs | FastAPI OpenAPI v2 스펙 및 라이브 API 테스트 |
 
-> **데모 환경 안내**: Vercel 단일 풀스택 배포(`React 19 SPA` + `FastAPI Serverless Function`)에서 포트폴리오 데모 모드(`FAKE_DATA=true`, `DEMO_ROUTE_MAP=true`, `VITE_DEMO_MODE=true`)로 동작합니다.
+### 자동 수집 · 파이프라인 운영 타임라인 (평일 KST 기준)
+
+| 시각 (KST) | 자동 실행 주체 | 동작 내용 |
+|---|---|---|
+| **05:20** | **AWS EventBridge Scheduler** | EC2 수집기 인스턴스 자동 기동 → Docker 데몬 및 3개 컨테이너 자동 복구 (`restart: unless-stopped`) |
+| **05:30 ~ 10:15** | **`collector` + `db-sync`** | 13개 독립 워커가 GBIS 위치·도착 API 수집 → 15초마다 Supabase PostgreSQL 17에 증분 적재 |
+| **10:30** | **`pipeline-scheduler`** | 당일 수집 원본으로 파생·평가 테이블(`trip`, `trip_label`, `segment_time`, `case_feature`, `eval_forecast`) 자동 계산·업서트 |
+| **11:00** | **AWS EventBridge Scheduler** | EC2 수집기 인스턴스 자동 중지 (최소 권한 IAM 역할, 24시간 가동 대비 EC2/IPv4 가동 시간 약 83% 절감) |
+
+> **운영 외 시간 체험 안내**: 프로덕션은 실데이터 모드(`FAKE_DATA=false`, `DEMO_ROUTE_MAP=false`, `VITE_DEMO_MODE=false`)로 동작하므로 출근 시간대 외에는 `/report`에서 실데이터 분석 결과를 상시 확인할 수 있습니다. 6가지 예보 시나리오 인터랙티브 시연이 필요하면 아래 `docker compose up --build`로 로컬 데모 모드를 1분 만에 실행할 수 있습니다.
 
 ---
 
@@ -69,35 +79,32 @@
 
 ```mermaid
 flowchart LR
-    GBIS["GBIS 공공데이터 API<br/>(위치 v2 · 도착 v2 · 노선 v2)"]
+    EB["AWS EventBridge Scheduler<br/>평일 05:20 시작 · 11:00 중지<br/>(단일 인스턴스 최소 권한 IAM)"]
+    GBIS["GBIS 공공데이터 API<br/>위치 v2 · 도착 v2 · 노선 v2"]
 
-    subgraph Collector["수집 계층 (Python)"]
-        Workers["대상별 독립 스레드 워커<br/>G1300 10s · 1306 30s · 타 노선 40s"]
-        JSONL["원본 JSONL & status.json<br/>(장애 격리 · 재계산 기준)"]
+    subgraph EC2["AWS EC2 수집기 서버 (Docker Compose)"]
+        Collector["collector (13개 독립 워커)<br/>G1300 10s · 1306 30s · 타 노선 40s"]
+        JSONL["원본 JSONL · status.json<br/>(장애 격리 · 재계산 기준)"]
+        DbSync["db-sync (app.loader watch)<br/>15초 증분 COPY 동기화"]
+        Pipe["pipeline-scheduler (10:30 KST)<br/>trip · label · segment · feature · eval"]
     end
 
-    subgraph Batch["적재 · 분석 · 평가 배치 (Python)"]
-        Loader["멱등 DB 적재 CLI<br/>(app.loader)"]
-        Label["운행편 재구성 · 0석 라벨<br/>(app.labeling)"]
-        Backtest["유사 사례 검색 · 백테스트<br/>(app.forecast · app.evaluation)"]
+    DB[("Supabase PostgreSQL 17<br/>Session Pooler · 18 Tables · 전체 RLS")]
+
+    subgraph Vercel["Vercel 프로덕션 풀스택"]
+        API["FastAPI Serverless (/api/v1)<br/>Single-flight TTL Cache · RateLimiter"]
+        FE["React 19 + TypeScript + Leaflet<br/>실시간 예보 · 노선 지도 · /report"]
     end
 
-    DB[("PostgreSQL 17<br/>18 Tables · RLS · 최소권한 역할")]
-
-    subgraph Web["서비스 계층"]
-        API["FastAPI (/api/v1)<br/>Single-flight TTL Cache · RateLimiter"]
-        FE["React 19 + TypeScript + Leaflet<br/>모바일 웹 · 실시간 상태 바"]
-    end
-
-    GBIS --> Workers --> JSONL
-    JSONL --> Loader --> DB
-    JSONL --> Label --> Backtest
-    JSONL -. "노선 지도 최신 위치" .-> API
-    DB -. "실데이터 저장소 (Postgres)" .-> API
+    EB -. "Start / Stop" .-> EC2
+    GBIS --> Collector --> JSONL
+    JSONL --> DbSync --> DB
+    JSONL --> Pipe --> DB
+    DB <--> API
     API <--> FE
 ```
 
-> **핵심 원칙**: 이용자 요청 경로에서는 GBIS 외부 API를 직접 호출하지 않습니다. 수집기가 확보한 데이터와 10초 single-flight 캐시로만 응답해 외부 API 쿼터와 응답 지연을 보호합니다.
+> **핵심 원칙**: 이용자 요청 경로(Vercel)에서는 GBIS 외부 API를 직접 호출하지 않으며 `GBIS_SERVICE_KEY`도 저장하지 않습니다. EC2 수집기만 GBIS에 접근해 Supabase PostgreSQL 17에 적재하고, Vercel API는 DB 조회와 10초 single-flight 캐시로만 응답해 외부 API 쿼터·키 보안·응답 지연을 함께 보호합니다.
 
 ---
 
@@ -112,6 +119,7 @@ flowchart LR
 | **모바일 웹 & 지도 격리** | `react-leaflet` 대신 `leaflet`(BSD-2)을 직접 래핑해 의존성·라이선스를 통제하고 `textContent`만으로 툴팁을 렌더링해 XSS 차단. TanStack Query `keepPreviousData` 기반 무깜빡임 갱신, 360px 모바일·접근성(`role="status"`, 기호+문구 병기) 대응. |
 | **자동화 테스트 & 계약 관리** | 백엔드 **690+ 테스트**(Ruff + Postgres 17 실DB 통합 시험), 프론트엔드 **169 테스트**(Biome + Vitest), FastAPI → `docs/openapi.json` → `src/api/generated.ts` 자동 타입 동기화 및 CI 드리프트 검증. |
 | **Guardrailed LLM & 리포트** | 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`)로 할루시네이션·단정 표현을 차단하고 3초/300회 초과 시 안전 폴백. `/report`에서 30분대 무좌석 히트맵과 방법 A/B 백테스트 비교 제공. |
+| **클라우드 실운영 자동화 & 비용 최적화** | AWS EC2(`docker-compose.collector.yml` 3컨테이너) + EventBridge Scheduler(평일 `05:20` 시작 / `11:00` 중지, 단일 인스턴스 최소 권한 IAM) + Supabase PostgreSQL 17(Session Pooler) + Vercel 풀스택 3단 분리 운영으로 로컬 PC 종료 상태에서도 완전 자동 수집·갱신 및 컴퓨팅 시간 약 83% 절감. |
 
 ---
 
@@ -125,6 +133,7 @@ flowchart LR
 - [x] **Phase 3 (포트폴리오 쇼케이스)**: 인터랙티브 데모 시나리오 스위처 UI(`VITE_DEMO_MODE`), 30분대 무좌석 현황·방법 A/B 백테스트 비교 리포트 API(`GET /api/v1/reports/summary`) 및 `/report` 대시보드, Docker 원클릭 데모 실행 완성
 - [x] **프로덕션 배포 (Vercel)**: React 19 SPA + FastAPI Serverless 단일 풀스택 배포(`vercel.json`, `api/index.py`), 데모 노선 위치 저장소(`DEMO_ROUTE_MAP`) 연동 및 라이브 데모 공개
 - [x] **실시간 자동 수집·파이프라인 스택**: JSONL 증분 DB 동기화 워커(`app.loader watch`), 파생 테이블 자동 적재(`app.pipeline`: `trip`·`trip_label`·`segment_time`·`case_feature`·`eval_forecast`), 분리 환경용 DB 기반 노선 지도·수집 상태 저장소, `systemd` 타이머 및 `docker-compose.collector.yml` 원클릭 수집기 스택 완성
+- [x] **실서비스 3단 클라우드 운영 전환 (AWS EC2 → Supabase → Vercel)**: AWS EC2 수집기 스택(Docker Compose 3컨테이너) + EventBridge 평일 자동 시작/중지 스케줄러(최소 권한 IAM) + Supabase PostgreSQL 17 실데이터 백필·15초 자동 동기화 + Vercel 프로덕션 실DB 전환(`FAKE_DATA=false`) 및 엔드투엔드 검증 완료
 
 ---
 
