@@ -15,7 +15,7 @@
 
 | 수상 실적 | 실데이터 적재 | 클라우드 비용 절감 | 자동화 테스트 | 운영 방식 |
 |---|---|---|---|---|
-| **양주시 AI 공모전 최우수상** | **11만+ 건** (평일 자동 누적) | **EC2 가동 시간 ~83% 절감** | **860+건** (BE 690+ · FE 169) | **평일 무인 3단 클라우드 운영** |
+| **양주시 AI 공모전 최우수상** | **11만+ 건** (평일 자동 누적) | **EC2 가동 시간 ~83% 절감** | **870+건** (BE 690+ · FE 178) | **평일 무인 3단 클라우드 운영** |
 
 ---
 
@@ -25,7 +25,7 @@
 
 | 바로가기 | URL | 설명 |
 |---|---|---|
-| **실시간 만차 예보 서비스** | https://yangju-bus-forecast.vercel.app | 평일 출근 시간대(`06:30~09:30` KST) 실시간 만차 위험 예보·대안 추천·노선 지도 (운영 외 시간에는 안내 화면 및 다음 예보 시작 시각 표시) |
+| **실시간 만차 예보 서비스** | https://yangju-bus-forecast.vercel.app | 평일 출근 시간대(`06:30~09:30` KST) 실시간 만차 위험 예보·대안 추천·노선 지도 (운영 외 시간에는 실시간 안내 + 원클릭 출근 시간대 시뮬레이션 체험 제공) |
 | **실데이터 무좌석 · 백테스트 리포트** | https://yangju-bus-forecast.vercel.app/report | 실제 수집·적재된 DB 기반(`isSampleData: false`) 30분대 무좌석 히트맵, 방법 A vs B 백테스트 성능 비교, 게시 기준 |
 | **API 문서 (Swagger UI)** | https://yangju-bus-forecast.vercel.app/docs | FastAPI OpenAPI v2 스펙 및 라이브 API 테스트 |
 
@@ -38,7 +38,7 @@
 | **10:30** | **`pipeline-scheduler`** | 당일 수집 원본으로 파생·평가 테이블(`trip`, `trip_label`, `segment_time`, `case_feature`, `eval_forecast`) 자동 계산·업서트 |
 | **11:00** | **AWS EventBridge Scheduler** | EC2 수집기 인스턴스 자동 중지 (최소 권한 IAM 역할, 24시간 가동 대비 EC2/IPv4 가동 시간 약 83% 절감) |
 
-> **운영 외 시간 체험 안내**: 프로덕션은 실데이터 모드(`FAKE_DATA=false`, `DEMO_ROUTE_MAP=false`, `VITE_DEMO_MODE=false`)로 동작하므로 출근 시간대 외에는 `/report`에서 실데이터 분석 결과를 상시 확인할 수 있습니다. 6가지 예보 시나리오 인터랙티브 시연이 필요하면 아래 `docker compose up --build`로 로컬 데모 모드를 1분 만에 실행할 수 있습니다.
+> **실운영 비용 제약 및 상시 체험 설계**: AWS Free Plan 크레딧 기간 제약 내에서 실제 수집기 서버(EC2 + Docker Compose)를 배포·무인 가동하고 있으며, EventBridge 평일 스케줄링으로 컴퓨팅·IPv4 가동 시간을 약 83% 절감했습니다. 평일 출근 시간 외 접속(또는 향후 크레딧 만료 이후)에도 프로덕션 화면의 **`출근 시간대 시뮬레이션 체험하기`** 버튼(`?simulate=example`)과 `/report` 누적 실데이터 리포트를 통해 핵심 기능을 상시 확인할 수 있습니다.
 
 ---
 
@@ -58,21 +58,23 @@
 
 <table>
   <tr>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/01-query.png" alt="조건 입력 화면" width="100%" /><br />
-      <sub><b>조건 입력</b><br />정류장·목적지·도착 마감</sub>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/01-query.png" alt="조건 입력 및 예보 원리 화면" width="100%" /><br />
+      <sub><b>조건 입력 (2컬럼 반응형)</b><br />정류장·목적지·도착 마감 · 자연어 질의 · 시뮬레이션 진입</sub>
     </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/02-forecast.png" alt="만차 예보 및 대안 비교 화면" width="100%" /><br />
-      <sub><b>만차 위험 예보</b><br />n회 중 k회 · 대안 추천</sub>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/02-forecast.png" alt="만차 예보·노선 지도·대안 비교 대시보드" width="100%" /><br />
+      <sub><b>만차 위험 예보 · 노선 지도 · 대안 비교</b><br />경기 광역버스 배지 · 위험도 게이지 · 2컬럼 대시보드</sub>
     </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/03-insufficient-cases.png" alt="근거 부족 화면" width="100%" /><br />
-      <sub><b>근거 부족 안내</b><br />20건 미만 시 확률 미노출</sub>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/03-report.png" alt="실데이터 무좌석 현황 및 백테스트 리포트" width="100%" /><br />
+      <sub><b>실데이터 DB 리포트 (/report)</b><br />KPI 요약 카드 · 30분대 무좌석 현황 · 방법 A vs B 백테스트</sub>
     </td>
-    <td align="center" width="25%">
-      <img src="docs/screenshots/06-no-alternative.png" alt="대안 없음 화면" width="100%" /><br />
-      <sub><b>마감 기준 대안 없음</b><br />판단 불가와 상태 분리</sub>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/04-outside-collection.png" alt="운영 외 시간 실시간 안내 및 원클릭 체험 진입" width="100%" /><br />
+      <sub><b>운영 외 시간 실시간 화면</b><br />Supabase 마지막 수집 노선 지도 · 원클릭 시뮬레이션 체험</sub>
     </td>
   </tr>
 </table>
@@ -121,7 +123,7 @@ flowchart LR
 | **캐시 스탬피드 & 보안 방어** | 키별 **single-flight** `TtlCache`, 슬라이딩 로그 IP `RateLimiter`, 청크 스트리밍까지 차단하는 본문 크기 제한 ASGI 미들웨어, `hmac.compare_digest` 상수 시간 토큰 검증, 내부 예외/입력값 비노출 에러 핸들러. |
 | **데이터베이스 보안 설계** | PostgreSQL 17 18개 테이블 전체 RLS 활성화, 적재 배치 전용 최소 권한 역할(`loader_writer`, 열 단위 `UPDATE` 권한), `(jsonl_file, line_no)` 기반 멱등 적재. |
 | **모바일 웹 & 지도 격리** | `react-leaflet` 대신 `leaflet`(BSD-2)을 직접 래핑해 의존성·라이선스를 통제하고 `textContent`만으로 툴팁을 렌더링해 XSS 차단. TanStack Query `keepPreviousData` 기반 무깜빡임 갱신, 360px 모바일·접근성(`role="status"`, 기호+문구 병기) 대응. |
-| **자동화 테스트 & 계약 관리** | 백엔드 **690+ 테스트**(Ruff + Postgres 17 실DB 통합 시험), 프론트엔드 **169 테스트**(Biome + Vitest), FastAPI → `docs/openapi.json` → `src/api/generated.ts` 자동 타입 동기화 및 CI 드리프트 검증. |
+| **자동화 테스트 & 계약 관리** | 백엔드 **690+ 테스트**(Ruff + Postgres 17 실DB 통합 시험), 프론트엔드 **178 테스트**(Biome + Vitest), FastAPI → `docs/openapi.json` → `src/api/generated.ts` 자동 타입 동기화 및 CI 드리프트 검증. |
 | **Guardrailed LLM & 리포트** | 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`)로 할루시네이션·단정 표현을 차단하고 3초/300회 초과 시 안전 폴백. `/report`에서 30분대 무좌석 히트맵과 방법 A/B 백테스트 비교 제공. |
 | **클라우드 실운영 자동화 & 비용 최적화** | AWS EC2(`docker-compose.collector.yml` 3컨테이너) + EventBridge Scheduler(평일 `05:20` 시작 / `11:00` 중지, 단일 인스턴스 최소 권한 IAM) + Supabase PostgreSQL 17(Session Pooler) + Vercel 풀스택 3단 분리 운영으로 로컬 PC 종료 상태에서도 완전 자동 수집·갱신 및 컴퓨팅 시간 약 83% 절감. |
 
@@ -138,6 +140,7 @@ flowchart LR
 - [x] **프로덕션 배포 (Vercel)**: React 19 SPA + FastAPI Serverless 단일 풀스택 배포(`vercel.json`, `api/index.py`), 데모 노선 위치 저장소(`DEMO_ROUTE_MAP`) 연동 및 라이브 데모 공개
 - [x] **실시간 자동 수집·파이프라인 스택**: JSONL 증분 DB 동기화 워커(`app.loader watch`), 파생 테이블 자동 적재(`app.pipeline`: `trip`·`trip_label`·`segment_time`·`case_feature`·`eval_forecast`), 분리 환경용 DB 기반 노선 지도·수집 상태 저장소, `systemd` 타이머 및 `docker-compose.collector.yml` 원클릭 수집기 스택 완성
 - [x] **실서비스 3단 클라우드 운영 전환 (AWS EC2 → Supabase → Vercel)**: AWS EC2 수집기 스택(Docker Compose 3컨테이너) + EventBridge 평일 자동 시작/중지 스케줄러(최소 권한 IAM) + Supabase PostgreSQL 17 실데이터 백필·15초 자동 동기화 + Vercel 프로덕션 실DB 전환(`FAKE_DATA=false`) 및 엔드투엔드 검증 완료
+- [x] **UX · 대시보드 리디자인 & 운영 외 시간 체험 모드 (`#16`, `#17`, `#18`)**: 실데이터 계약을 유지한 `?simulate=` 원클릭 시뮬레이션 체험 모드, Pretendard·경기 광역버스 배지·위험도 게이지·PC 2컬럼 반응형 대시보드·`/report` KPI 카드 리디자인, 아키텍처 의사결정(ADR) 문서 및 최신 스크린샷 반영 완료
 
 ---
 
