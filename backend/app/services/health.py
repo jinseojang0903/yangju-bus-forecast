@@ -20,7 +20,7 @@ from app.core.settings import (
     HEALTH_STALE_INTERVAL_MULTIPLIER,
     target_intervals,
 )
-from app.repositories.collector_status import CollectorStatusRead, CollectorStatusRepository
+from app.repositories.collector_status import CollectorStatusRead, CollectorStatusStore
 from app.schemas.common import HealthStatus
 from app.schemas.health import (
     ApiCounts,
@@ -76,8 +76,13 @@ def evaluate_status(read: CollectorStatusRead, now: datetime) -> HealthStatus:
     if read.state == "unreadable" or not _is_today(read.data, now):
         return "degraded"
     saved = _today_targets(read.data, now)
-    # 설정의 수집 대상 기준. 상태 파일에 아직 없는 대상(한 번도 안 부름)도 본다.
-    for key, interval_sec in target_intervals(COLLECT_TARGET).items():
+    monitored = (
+        read.monitored_targets
+        if read.monitored_targets is not None
+        else target_intervals(COLLECT_TARGET)
+    )
+    # 설정(또는 DB 적재) 수집 대상 기준. 아직 한 번도 안 부른 대상도 본다.
+    for key, interval_sec in monitored.items():
         counters = saved.get(key, {})
         interval = _as_int(counters.get("interval_sec")) or interval_sec
         if _is_target_degraded(counters, interval, now):
@@ -90,7 +95,7 @@ def _last_success_at(read: CollectorStatusRead) -> datetime | None:
 
 
 class HealthService:
-    def __init__(self, repository: CollectorStatusRepository) -> None:
+    def __init__(self, repository: CollectorStatusStore) -> None:
         self._repository = repository
 
     def get_health(self, now: datetime) -> HealthResponse:

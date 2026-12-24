@@ -9,6 +9,9 @@
                파일이 없는 날은 service_day(operation_kind=none)만 쓴다.
     reference  [--date YYYY-MM-DD] [--data-dir PATH] [--dry-run]
                기준정보 폴더(지정 날짜 또는 가장 최근)로 route·station·route_station 을 업서트한다.
+    watch      [--interval-sec N] [--once] [--no-reference] [--data-dir PATH]
+               [--include-trial | --exclude-trial]
+               수집기가 쓰는 raw_poll.jsonl 을 주기적으로 증분 읽어 DB 에 준실시간 동기화한다.
 
 --dry-run 은 DB 에 접속하지 않고 해석·건수만 출력한다.
 DB 접속은 항상 SSL 이다. DATABASE_SSLROOTCERT(서버 CA 인증서 경로)가 있으면 verify-full,
@@ -35,6 +38,14 @@ from app.loader.load import DayLoadResult, ReferenceLoadResult, write_day, write
 from app.loader.reference import ReferenceBatch, find_reference_dir, read_reference
 from app.loader.rows import ARRIVAL_TARGET_NAME, LoadTargets
 from app.loader.store import LoaderStore, PostgresLoaderStore
+from app.loader.watch import (
+    DEFAULT_WATCH_INTERVAL_SEC,
+    MAX_WATCH_INTERVAL_SEC,
+    MIN_WATCH_INTERVAL_SEC,
+    RealtimeDbSyncer,
+    SyncTickSummary,
+    run_watch_loop,
+)
 
 EXIT_OK = 0
 EXIT_USAGE = 1
@@ -387,6 +398,43 @@ def build_parser() -> argparse.ArgumentParser:
         "--date", type=_parse_date, metavar="YYYY-MM-DD", help="기준정보 날짜(기본: 가장 최근)"
     )
     add_common(reference)
+
+    watch = sub.add_parser("watch", help="수집 JSONL 을 증분으로 읽어 DB 에 준실시간 동기화")
+    watch.add_argument(
+        "--interval-sec",
+        type=int,
+        default=DEFAULT_WATCH_INTERVAL_SEC,
+        metavar="N",
+        help=(
+            f"동기화 주기(초, {MIN_WATCH_INTERVAL_SEC}~{MAX_WATCH_INTERVAL_SEC},"
+            f" 기본 {DEFAULT_WATCH_INTERVAL_SEC})"
+        ),
+    )
+    watch.add_argument("--once", action="store_true", help="1회만 동기화하고 종료")
+    watch.add_argument(
+        "--no-reference",
+        dest="sync_reference",
+        action="store_false",
+        default=True,
+        help="기준정보 자동 동기화를 끈다",
+    )
+    watch_trial = watch.add_mutually_exclusive_group()
+    watch_trial.add_argument(
+        "--include-trial",
+        dest="include_trial",
+        action="store_true",
+        default=True,
+        help="시운전(mode=trial) 줄도 넣는다(기본)",
+    )
+    watch_trial.add_argument(
+        "--exclude-trial",
+        dest="include_trial",
+        action="store_false",
+        help="시운전(mode=trial) 줄을 넣지 않는다",
+    )
+    watch.add_argument(
+        "--data-dir", type=Path, metavar="PATH", help="수집 데이터 폴더(기본: 설정의 data_dir)"
+    )
     return parser
 
 
@@ -427,6 +475,12 @@ def main(
     try:
         args = build_parser().parse_args(argv)
         days = _load_days(args) if args.command == "load" else []
+        if args.command == "watch" and not (
+            MIN_WATCH_INTERVAL_SEC <= args.interval_sec <= MAX_WATCH_INTERVAL_SEC
+        ):
+            raise _UsageError(
+                f"--interval-sec 는 {MIN_WATCH_INTERVAL_SEC}~{MAX_WATCH_INTERVAL_SEC} 사이여야 한다"
+            )
     except _UsageError as exc:
         err(f"사용법 오류: {exc}")
         return EXIT_USAGE
@@ -437,7 +491,8 @@ def main(
         err(f"데이터 폴더가 없다: {data_dir}")
         return EXIT_USAGE
 
-    if args.dry_run:
+    dry_run = bool(getattr(args, "dry_run", False))
+    if dry_run:
         store_factory = None
     elif store_factory is None:
         if not resolved.has_database_url:
@@ -467,5 +522,43 @@ def main(
     if args.command == "reference":
         return cmd_reference(
             day=args.date, data_dir=data_dir, store_factory=store_factory, out=out, err=err
+        )
+    if args.command == "watch":
+        assert store_factory is not None
+        try:
+            targets = LoadTargets.from_settings()
+        except ValueError as exc:
+            err(f"설정 누락: {exc}")
+            return EXIT_CONFIG_MISSING
+
+        def _report_tick(summary: SyncTickSummary) -> None:
+            if summary.error:
+                err(f"[{summary.day.isoformat()}] 동기화 실패: {summary.error}")
+            elif (
+                summary.reference_synced
+                or summary.lines_written
+                or summary.positions_inserted
+                or summary.arrivals_inserted
+            ):
+                out(
+                    f"[{summary.day.isoformat()}] 동기화 완료:"
+                    f" raw_poll +{summary.lines_written},"
+                    f" bus_position +{summary.positions_inserted},"
+                    f" bus_arrival +{summary.arrivals_inserted}"
+                    + (" (기준정보 갱신)" if summary.reference_synced else "")
+                )
+
+        syncer = RealtimeDbSyncer(
+            data_dir=data_dir,
+            targets=targets,
+            store_factory=store_factory,
+            include_trial=args.include_trial,
+            sync_reference=args.sync_reference,
+        )
+        return run_watch_loop(
+            syncer,
+            interval_sec=args.interval_sec,
+            once=args.once,
+            on_tick=_report_tick,
         )
     raise AssertionError(f"알 수 없는 명령: {args.command}")
