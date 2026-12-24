@@ -1,0 +1,20 @@
+[Unit]
+Description=Yangju realtime DB sync worker (raw_poll.jsonl -> PostgreSQL/Supabase)
+Wants=network-online.target yangju-collector.service
+After=network-online.target yangju-collector.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/Yangju/backend
+ExecStart=/home/ubuntu/.local/bin/uv run --frozen python -m app.loader watch --interval-sec 15
+Restart=always
+RestartSec=15
+Environment=PYTHONUNBUFFERED=1
+TimeoutStopSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

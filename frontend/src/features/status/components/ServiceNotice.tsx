@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import type { ServiceInfo } from "../../../api/types";
 import { Notice } from "../../../components/Notice";
 import {
@@ -27,6 +28,9 @@ export function ServiceNotice({ service }: { service: ServiceInfo }) {
       ) : (
         <p>{NEXT_FORECAST_START_UNKNOWN}</p>
       )}
+      <p>
+        <Link to="/report">누적 무좌석 현황 · 백테스트 리포트 보기 →</Link>
+      </p>
     </Notice>
   );
 }

@@ -1,0 +1,72 @@
+# 실시간 자동 수집 + DB 증분 동기화 + 일일 파생 파이프라인 스택
+#
+# 사용법 (Azure VM / 개인 리눅스 서버 / Docker 호스트):
+#   1) backend/.env 에 GBIS_SERVICE_KEY 와 DATABASE_URL(Supabase 등 PostgreSQL 17) 설정
+#   2) 최초 1회 기준정보 확보 및 적재:
+#      docker compose -f docker-compose.collector.yml run --rm collector uv run --no-sync python -m app.collector discover
+#      docker compose -f docker-compose.collector.yml run --rm db-sync uv run --no-sync python -m app.loader reference
+#   3) 상시 실행:
+#      docker compose -f docker-compose.collector.yml up -d --build
+#
+# 주의: 같은 GBIS_SERVICE_KEY 로 서버와 PC 에서 동시에 돌리지 않는다(호출 한도 초과 방지).
+
+services:
+  collector:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      COLLECT_DATA_DIR: /data/collected
+      COLLECT_LOG_DIR: /data/logs
+      TZ: Asia/Seoul
+    volumes:
+      - collector_data:/data/collected
+      - collector_logs:/data/logs
+    command: ["uv", "run", "--no-sync", "python", "-m", "app.collector", "run"]
+    healthcheck:
+      test: ["CMD", "uv", "run", "--no-sync", "python", "-m", "app.collector", "status"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+
+  db-sync:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      COLLECT_DATA_DIR: /data/collected
+      TZ: Asia/Seoul
+    volumes:
+      - collector_data:/data/collected:ro
+    depends_on:
+      - collector
+    command:
+      ["uv", "run", "--no-sync", "python", "-m", "app.loader", "watch", "--interval-sec", "15"]
+    healthcheck:
+      disable: true
+
+  pipeline-scheduler:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      COLLECT_DATA_DIR: /data/collected
+      TZ: Asia/Seoul
+    volumes:
+      - collector_data:/data/collected:ro
+    depends_on:
+      - db-sync
+    command:
+      ["uv", "run", "--no-sync", "python", "-m", "app.pipeline", "daemon", "--run-at", "10:30"]
+    healthcheck:
+      disable: true
+
+volumes:
+  collector_data:
+  collector_logs:

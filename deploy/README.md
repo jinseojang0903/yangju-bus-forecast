@@ -394,6 +394,54 @@ cd ~/Yangju/backend
 - `--exclude-trial` 로 넣은 날을 나중에 기본(시운전 포함)으로 다시 돌리면 빠졌던 시운전 줄이 추가된다(반대로는 지워지지 않는다).
 - `reference` 는 정류장 목록에 건너뛴 항목이 있는 노선은 기준정보에서 없어진 순번을 지우지 않고 경고만 낸다. `--dry-run` 으로 노선별로 남길 순번을 먼저 본다.
 
+### 9-2. 실시간 DB 동기화 · 파생 테이블 자동화 · Vercel 실데이터 전환
+
+수집 서버(Azure VM / Docker)와 웹·API 서버(Vercel)가 분리된 구조에서 **실시간 예보·노선 지도·수집 상태·리포트**를 모두 실데이터로 자동 연동하려면 아래 3단계를 활성화한다.
+
+#### (1) systemd 방식 (Ubuntu / Azure VM)
+수집기(`yangju-collector.service`) 옆에 실시간 DB 증분 동기화 워커(`yangju-sync.service`)와 평일 10:30 일일 파생 파이프라인 타이머(`yangju-pipeline.timer`)를 등록한다.
+
+```bash
+# 사용자 이름에 맞춰 유닛 설치
+for unit in yangju-collector.service yangju-sync.service yangju-pipeline.service yangju-pipeline.timer; do
+  sed "s#ubuntu#$(whoami)#g" ~/Yangju/deploy/$unit | sudo tee /etc/systemd/system/$unit >/dev/null
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now yangju-collector.service yangju-sync.service yangju-pipeline.timer
+systemctl list-timers yangju-pipeline.timer --no-pager
+```
+
+- `yangju-sync.service`: 수집 창 중 15초마다 `raw_poll.jsonl` 의 새 줄을 증분 적재해 `raw_poll`·`bus_position`·`bus_arrival` 을 갱신하고, 새 `reference/` 폴더가 생기면 `route`·`station`·`route_station` 도 자동 업서트한다.
+- `yangju-pipeline.timer`: 평일 10:30 KST에 `python -m app.pipeline daily` 를 실행해 그날 JSONL 최종 적재 후 `trip` → `trip_label` → `segment_time` → `case_feature` → `eval_forecast` 파생 테이블을 멱등(UPSERT) 갱신한다.
+- 과거 기간을 한 번에 재계산할 때:
+  ```bash
+  cd ~/Yangju/backend && ~/.local/bin/uv run --frozen python -m app.pipeline build --from 2026-10-07 --to 2026-10-15
+  ```
+
+#### (2) Docker Compose 원클릭 방식 (`docker-compose.collector.yml`)
+Docker 가 설치된 서버라면 `backend/.env` 에 `GBIS_SERVICE_KEY` 와 `DATABASE_URL` 을 채운 뒤 한 번에 기동할 수 있다.
+
+```bash
+# 최초 1회 기준정보 확보·적재 (노선 API 하루 4회 제한 주의)
+docker compose -f docker-compose.collector.yml run --rm collector uv run --no-sync python -m app.collector discover
+docker compose -f docker-compose.collector.yml run --rm db-sync uv run --no-sync python -m app.loader reference
+
+# 수집기 + 15초 실시간 DB 동기화 + 평일 10:30 일일 파생 파이프라인 상시 실행
+docker compose -f docker-compose.collector.yml up -d --build
+```
+
+#### (3) Vercel 웹·API 서버를 실데이터 모드로 전환
+Vercel 프로젝트 환경변수(Production)에 아래 값을 등록하고 재배포하면, API 서버가 로컬 파일 없이 Supabase(PostgreSQL 17)에서 실시간 예보·노선 지도·수집 상태·리포트를 직접 조회한다.
+
+| 환경변수 | 실데이터 운영 값 | 설명 |
+|---|---|---|
+| `FAKE_DATA` | `false` | `PostgresForecastRepository`·`PostgresReportRepository`·`PostgresCollectorStatusRepository` 활성화 |
+| `DEMO_ROUTE_MAP` | `false` | `PostgresRoutePositionRepository` 만 사용 (`true` 로 두면 DB 기록이 없을 때만 샘플 지도 폴백) |
+| `VITE_DEMO_MODE` | `false` | 화면 상단의 포트폴리오 시나리오 스위처 숨김 |
+| `DATABASE_URL` | `postgresql://...` | Supabase / PostgreSQL 17 접속 문자열 (SSL `require` 이상 자동 적용) |
+| `LLM_API_KEY` | *(선택)* | Guardrailed LLM 설명·자연어 질의 활성화 (미설정 시 안전 고정 문구 폴백) |
+| `HEALTH_DETAIL_TOKEN` | *(선택)* | 24자 이상 랜덤 토큰 (`/api/v1/health/detail` 접근용) |
+
 ---
 
 ## 10. 서버 준비 전까지 이 PC 에서 임시로 돌리기

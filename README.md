@@ -124,6 +124,7 @@ flowchart LR
 - [x] **Phase 2 (실데이터 예보 & Guardrailed LLM)**: `forecast_bus`·`segment_p90`·`predicted_arrival`·`PostgresForecastRepository` 연결, LLM 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`) 및 타임아웃/일일 한도 자동 폴백(F08) 구현
 - [x] **Phase 3 (포트폴리오 쇼케이스)**: 인터랙티브 데모 시나리오 스위처 UI(`VITE_DEMO_MODE`), 30분대 무좌석 현황·방법 A/B 백테스트 비교 리포트 API(`GET /api/v1/reports/summary`) 및 `/report` 대시보드, Docker 원클릭 데모 실행 완성
 - [x] **프로덕션 배포 (Vercel)**: React 19 SPA + FastAPI Serverless 단일 풀스택 배포(`vercel.json`, `api/index.py`), 데모 노선 위치 저장소(`DEMO_ROUTE_MAP`) 연동 및 라이브 데모 공개
+- [x] **실시간 자동 수집·파이프라인 스택**: JSONL 증분 DB 동기화 워커(`app.loader watch`), 파생 테이블 자동 적재(`app.pipeline`: `trip`·`trip_label`·`segment_time`·`case_feature`·`eval_forecast`), 분리 환경용 DB 기반 노선 지도·수집 상태 저장소, `systemd` 타이머 및 `docker-compose.collector.yml` 원클릭 수집기 스택 완성
 
 ---
 
@@ -182,6 +183,9 @@ npm run build
 | `uv run python -m app.collector run` | 평일 05:30~10:15 KST 독립 워커 자동 수집 |
 | `uv run python -m app.collector run --trial-until HH:MM` | 시운전 수집 (`mode: trial`, 평가 제외) |
 | `uv run python -m app.loader load --date YYYY-MM-DD --dry-run` | JSONL → PostgreSQL 적재 건수 사전 확인 |
+| `uv run python -m app.loader watch --interval-sec 15` | 수집 중 JSONL 신규 줄을 15초마다 DB 에 증분 동기화 |
+| `uv run python -m app.pipeline daily` | 일별 JSONL 최종 적재 + 파생 테이블(`trip`~`eval_forecast`) 계산·업서트 |
+| `uv run python -m app.pipeline daemon --run-at 10:30` | 평일 10:30 KST 자동 일일 파생 파이프라인 스케줄러 |
 | `uv run python -m app.labeling report --date YYYY-MM-DD` | 일별 운행편 재구성 및 정답 라벨 등급 리포트 |
 | `uv run python -m app.evaluation backtest --from YYYY-MM-DD --to YYYY-MM-DD` | 단순 기준(방법 A) vs 사례 검색(방법 B) 백테스트 |
 
@@ -195,6 +199,7 @@ npm run build
 ├── vercel.json                # Vercel 단일 풀스택 배포 설정 (React SPA + FastAPI)
 ├── api/index.py               # Vercel Python Serverless Function 진입점
 ├── docker-compose.yml         # 로컬 원클릭 실행 (Postgres 17 + FastAPI + Nginx/React)
+├── docker-compose.collector.yml # 상시 수집기 서버 스택 (collector + 15초 DB sync + 일일 파이프라인)
 ├── backend/
 │   ├── app/
 │   │   ├── api/               # FastAPI v1 라우터 및 DI
@@ -204,8 +209,9 @@ npm run build
 │   │   ├── forecast/          # 사례 특징·검색, 선행시간·위험 등급, 대안 결정 순수 함수
 │   │   ├── labeling/          # 운행편 재구성 및 '도착 상태 0석' 정답 라벨
 │   │   ├── llm/               # Guardrailed LLM 설명·질의 파서 및 5단계 출력 검증기
-│   │   ├── loader/            # JSONL → PostgreSQL 멱등 적재 배치
-│   │   ├── repositories/      # 데이터 접근 계층 (Postgres, Fake 시나리오, 노선 위치 조회)
+│   │   ├── loader/            # JSONL → PostgreSQL 멱등 적재 배치 및 증분 동기화 워커(watch)
+│   │   ├── pipeline/          # 파생 테이블(trip·label·segment·case_feature·eval) 자동 적재 배치
+│   │   ├── repositories/      # 데이터 접근 계층 (Postgres 예보·지도·수집상태·리포트, Fake 시나리오)
 │   │   ├── schemas/           # Pydantic 계약 v2 응답/요청 모델
 │   │   └── services/          # 비즈니스 서비스 및 single-flight TTL 캐시
 │   ├── migrations/            # PostgreSQL 17 스키마(0001), 최소 권한 역할(0002), 되돌리기 SQL

@@ -1,0 +1,14 @@
+[Unit]
+Description=Yangju daily derived tables pipeline (loader + trip/label/segment/case_feature/eval)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/Yangju/backend
+ExecStart=/home/ubuntu/.local/bin/uv run --frozen python -m app.pipeline daily
+Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
