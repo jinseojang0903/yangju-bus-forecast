@@ -1,5 +1,6 @@
 # 탈 수 있을까? — 양주 광역버스 만차 예보 AI
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000?logo=vercel&logoColor=white)](https://yangju-bus-forecast.vercel.app)
 [![CI](https://github.com/jinseojang0903/yangju-bus-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/jinseojang0903/yangju-bus-forecast/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.142-009688?logo=fastapi&logoColor=white)
@@ -10,6 +11,20 @@
 
 > **2026 양주시 미래인재 AI 공모전 최우수상 수상작** (SUB 02. 똑똑하고 편리한 양주)  
 > 출근길 광역버스가 **내 정류장에 도착할 때 빈자리가 없을(0석) 위험**을, 과거 유사 운행의 실제 결과 비율(`n회 중 k회`)로 예보하고 도착 마감에 맞는 대안 버스를 비교해 주는 모바일 웹 서비스입니다.
+
+---
+
+## 라이브 데모 (Portfolio Demo)
+
+설치 없이 브라우저에서 React 19 프론트엔드와 FastAPI 백엔드가 함께 동작하는 풀스택 데모를 바로 체험할 수 있습니다.
+
+| 바로가기 | URL | 설명 |
+|---|---|---|
+| **만차 예보 & 시연 스위처** | https://yangju-bus-forecast.vercel.app | 정류장·도착 마감 조건 조회, 6가지 시나리오 원클릭 전환, 실시간 노선 지도 |
+| **무좌석 현황 · 백테스트 리포트** | https://yangju-bus-forecast.vercel.app/report | G1300/1306 30분대 무좌석 히트맵, 방법 A vs B 백테스트 성능 비교, 게시 기준 |
+| **API 문서 (Swagger UI)** | https://yangju-bus-forecast.vercel.app/docs | FastAPI OpenAPI 스펙 및 라이브 API 테스트 |
+
+> **데모 환경 안내**: Vercel 단일 풀스택 배포(`React 19 SPA` + `FastAPI Serverless Function`)에서 포트폴리오 데모 모드(`FAKE_DATA=true`, `DEMO_ROUTE_MAP=true`, `VITE_DEMO_MODE=true`)로 동작합니다.
 
 ---
 
@@ -78,7 +93,7 @@ flowchart LR
     JSONL --> Loader --> DB
     JSONL --> Label --> Backtest
     JSONL -. "노선 지도 최신 위치" .-> API
-    DB -. "실데이터 저장소 (진행 중)" .-> API
+    DB -. "실데이터 저장소 (Postgres)" .-> API
     API <--> FE
 ```
 
@@ -102,12 +117,13 @@ flowchart LR
 
 ## 현재 구현 상태 및 리팩토링 로드맵
 
-공모전 수상 이후 포트폴리오·실서비스 완성도를 높이기 위해 단계별 고도화를 진행 중입니다.
+공모전 수상 이후 포트폴리오·실서비스 완성도를 높이기 위해 단계별 고도화 및 프로덕션 배포를 완료했습니다.
 
 - [x] **Phase 0 (기반 정돈)**: 미머지 PR 통합(`app.loader`, `loader_writer` 역할, 수집 상태 배지 UI), 일반 PostgreSQL 호환 마이그레이션 가드, Docker/Compose, GitHub Actions CI, README·문서 정비
 - [x] **Phase 1 (구조 리팩토링)**: `settings.py`·`collector.py` 책임 분리, 공휴일 판정 단일화, 죽은 DB 스텁 제거, `Repository`↔`Service`·`Cache`/`RateLimit` 프로토콜 분리, FastAPI `lifespan`·`X-Request-ID`, OpenAPI → TypeScript 자동 타입 생성, 지도 타일 환경변수화
 - [x] **Phase 2 (실데이터 예보 & Guardrailed LLM)**: `forecast_bus`·`segment_p90`·`predicted_arrival`·`PostgresForecastRepository` 연결, LLM 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`) 및 타임아웃/일일 한도 자동 폴백(F08) 구현
 - [x] **Phase 3 (포트폴리오 쇼케이스)**: 인터랙티브 데모 시나리오 스위처 UI(`VITE_DEMO_MODE`), 30분대 무좌석 현황·방법 A/B 백테스트 비교 리포트 API(`GET /api/v1/reports/summary`) 및 `/report` 대시보드, Docker 원클릭 데모 실행 완성
+- [x] **프로덕션 배포 (Vercel)**: React 19 SPA + FastAPI Serverless 단일 풀스택 배포(`vercel.json`, `api/index.py`), 데모 노선 위치 저장소(`DEMO_ROUTE_MAP`) 연동 및 라이브 데모 공개
 
 ---
 
@@ -176,6 +192,8 @@ npm run build
 ```text
 .
 ├── .github/workflows/ci.yml   # GitHub Actions (BE/FE 테스트·린트·Postgres 17 통합·OpenAPI 검증)
+├── vercel.json                # Vercel 단일 풀스택 배포 설정 (React SPA + FastAPI)
+├── api/index.py               # Vercel Python Serverless Function 진입점
 ├── docker-compose.yml         # 로컬 원클릭 실행 (Postgres 17 + FastAPI + Nginx/React)
 ├── backend/
 │   ├── app/
@@ -185,17 +203,18 @@ npm run build
 │   │   ├── evaluation/        # 백테스트 엔진 및 정밀도·재현율·Brier 집계
 │   │   ├── forecast/          # 사례 특징·검색, 선행시간·위험 등급, 대안 결정 순수 함수
 │   │   ├── labeling/          # 운행편 재구성 및 '도착 상태 0석' 정답 라벨
+│   │   ├── llm/               # Guardrailed LLM 설명·질의 파서 및 5단계 출력 검증기
 │   │   ├── loader/            # JSONL → PostgreSQL 멱등 적재 배치
-│   │   ├── repositories/      # 데이터 접근 계층 (Fake 시나리오, 수집 파일 위치 조회)
+│   │   ├── repositories/      # 데이터 접근 계층 (Postgres, Fake 시나리오, 노선 위치 조회)
 │   │   ├── schemas/           # Pydantic 계약 v2 응답/요청 모델
 │   │   └── services/          # 비즈니스 서비스 및 single-flight TTL 캐시
 │   ├── migrations/            # PostgreSQL 17 스키마(0001), 최소 권한 역할(0002), 되돌리기 SQL
-│   └── tests/                 # 단위·API·수집기·적재·라벨·평가 테스트
+│   └── tests/                 # 단위·API·수집기·적재·라벨·평가·Postgres 통합 테스트
 ├── frontend/
 │   └── src/
-│       ├── api/               # Fetch 클라이언트, TanStack Query 설정, 계약 타입
+│       ├── api/               # Fetch 클라이언트, TanStack Query 설정, OpenAPI 생성 타입
 │       ├── components/        # 공통 UI 및 격리된 Leaflet 노선 지도
-│       └── features/          # query · forecast · alternatives · routeMap · health · status
+│       └── features/          # query · forecast · alternatives · routeMap · health · report · status
 ├── deploy/                    # 서버 systemd 서비스 및 운영/백업 가이드
 └── docs/                      # API 계약, DB 스키마, 계산 인터페이스, OpenAPI, 스크린샷
 ```
