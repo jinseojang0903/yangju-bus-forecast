@@ -10,15 +10,18 @@ from pathlib import Path
 import numpy
 import sklearn
 
+from model_selection.candidates import CANDIDATES
 from model_selection.dataset import DatasetError, load_dataset
 from model_selection.decision import decide
 from model_selection.experiment import run_experiment
+from model_selection.neural import NEURAL_CANDIDATES, describe_versions, missing_modules
 from model_selection.protocol import BOOTSTRAP_SAMPLES, RANDOM_SEED
 from model_selection.report import format_report
 
 EXIT_OK = 0
 EXIT_INPUT_ERROR = 2
 EXIT_OUTPUT_ERROR = 3
+EXIT_MISSING_PACKAGE = 4
 
 
 def _git(*args: str) -> str | None:
@@ -51,10 +54,15 @@ def describe_environment() -> list[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m model_selection", description="만차 예보 모델 비교(M0~M4)"
+        prog="python -m model_selection", description="만차 예보 모델 비교"
     )
     parser.add_argument("--input", required=True, type=Path, metavar="CSV", help="평가 표")
     parser.add_argument("--output", type=Path, metavar="MD", help="결과를 저장할 마크다운 파일")
+    parser.add_argument(
+        "--neural",
+        action="store_true",
+        help="M5(신경망)·M6(TabPFN)도 비교한다. `uv run --group neural` 로 실행해야 한다",
+    )
     parser.add_argument("--force", action="store_true", help="--output 파일이 있으면 덮어쓴다")
     return parser
 
@@ -69,6 +77,9 @@ def main(
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = build_parser().parse_args(argv)
+    if args.neural and (missing := missing_modules()):
+        out(f"설치되지 않은 패키지: {', '.join(missing)}. `uv run --group neural` 로 실행한다")
+        return EXIT_MISSING_PACKAGE
     if args.output is not None and args.output.resolve() == args.input.resolve():
         out("--output 이 --input 과 같다. 입력 표를 덮어쓰지 않게 다른 이름을 쓴다")
         return EXIT_INPUT_ERROR
@@ -84,9 +95,13 @@ def main(
         out(f"입력 파일을 읽지 못했다: {args.input.name} ({type(exc).__name__})")
         return EXIT_INPUT_ERROR
 
-    result = run_experiment(dataset.rows, bootstrap_samples=bootstrap_samples)
+    specs = CANDIDATES + NEURAL_CANDIDATES if args.neural else CANDIDATES
+    environment = describe_environment()
+    if args.neural:
+        environment.append(describe_versions())
+    result = run_experiment(dataset.rows, specs=specs, bootstrap_samples=bootstrap_samples)
     verdict = decide(result.candidates, result.period)
-    report = format_report(dataset, result, verdict, describe_environment())
+    report = format_report(dataset, result, verdict, environment, specs)
     out(report)
     if args.output is not None:
         try:

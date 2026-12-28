@@ -1,6 +1,13 @@
 import pytest
 
-from model_selection.cli import EXIT_INPUT_ERROR, EXIT_OK, EXIT_OUTPUT_ERROR, main
+from model_selection import cli
+from model_selection.cli import (
+    EXIT_INPUT_ERROR,
+    EXIT_MISSING_PACKAGE,
+    EXIT_OK,
+    EXIT_OUTPUT_ERROR,
+    main,
+)
 from tests.helpers import as_record, make_rows, write_csv
 
 
@@ -31,6 +38,8 @@ def test_report_covers_all_candidates_and_is_saved(tmp_path, run):
     assert "'무료 최선'은" in saved
     assert "최종 결정으로 쓰지 않는다" in saved
     assert "nan" not in saved
+    for candidate_id in ("M5", "M6", "M7", "M8"):
+        assert candidate_id in saved.split("비교하지 않은 후보:")[1]
     assert not any(row.trip_key in text for row in make_rows(45))  # 운행편 식별자는 내보내지 않는다
 
 
@@ -55,6 +64,14 @@ def test_existing_output_is_kept_without_force(tmp_path, run):
     assert code == EXIT_INPUT_ERROR
     assert output.read_text(encoding="utf-8") == "기존 결과"
     assert run("--input", _csv(tmp_path, 4), "--output", output, "--force")[0] == EXIT_OK
+
+
+def test_neural_run_without_packages_explains_how_to_install(tmp_path, run, monkeypatch):
+    monkeypatch.setattr(cli, "missing_modules", lambda: ["tensorflow"])
+    code, text = run("--input", _csv(tmp_path, 4), "--neural")
+    assert code == EXIT_MISSING_PACKAGE
+    assert "tensorflow" in text
+    assert "--group neural" in text
 
 
 def test_input_is_never_overwritten(tmp_path, run):

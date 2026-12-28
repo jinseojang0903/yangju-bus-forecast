@@ -1,0 +1,61 @@
+# M5(TensorFlow)·M6(TabPFN) 시험. 설치 용량이 커서 비교 도구를 고쳤을 때만 돌린다.
+name: Analysis neural
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "analysis/model_selection/**"
+      - ".github/workflows/analysis-neural.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "analysis/model_selection/**"
+      - ".github/workflows/analysis-neural.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: analysis-neural-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  neural:
+    name: Neural candidates (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 실제 비교는 윈도우 PC 에서 돌리므로 윈도우도 확인한다.
+        os: [ubuntu-latest, windows-latest]
+    env:
+      TABPFN_MODEL_CACHE_DIR: ${{ github.workspace }}/.tabpfn-cache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "analysis/model_selection/uv.lock"
+
+      - name: Cache TabPFN v2 weights
+        uses: actions/cache@v4
+        with:
+          path: .tabpfn-cache
+          key: tabpfn-v2-${{ hashFiles('analysis/model_selection/uv.lock') }}
+          enableCrossOsArchive: true
+
+      - name: Set up Python and dependencies
+        working-directory: analysis/model_selection
+        run: |
+          uv python install 3.12
+          uv sync --frozen --group neural --python 3.12
+
+      - name: Run neural tests (pytest)
+        working-directory: analysis/model_selection
+        run: uv run --frozen --group neural pytest -q -m neural --durations=0

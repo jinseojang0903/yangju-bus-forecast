@@ -13,13 +13,30 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.16.10",
 ]
+# M5·M6 용. 용량이 커서 기본 설치에 넣지 않는다(uv run --group neural).
+neural = [
+    "tabpfn>=10.5",
+    "tensorflow-cpu>=2.22",
+    "torch>=2.16",
+]
 
 [tool.uv]
 package = false
 
+# 리눅스 기본 PyTorch 는 GPU 용이라 500MB 가 넘는다. CPU 전용을 받는다.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["neural: TensorFlow·TabPFN 이 필요한 테스트(uv run --group neural pytest -m neural)"]
+addopts = "-m 'not neural'"
 
 [tool.ruff]
 line-length = 100

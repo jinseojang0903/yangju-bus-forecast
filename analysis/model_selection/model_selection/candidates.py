@@ -1,4 +1,4 @@
-"""비교 후보 M0~M4(docs/model-selection.md 2장).
+"""비교 후보 M0~M4(docs/model-selection.md 2장). M5·M6 은 neural.py 에 있다.
 
 모든 후보는 fit(지난 날의 행) → predict(그날의 행) 순서로 부른다. 확률을 내지 못한 행은 NaN 으로
 돌려주고, 그 칸을 M0 값으로 채우는 일은 experiment 가 한다.
@@ -83,7 +83,7 @@ class SimilarCases:
     """M2: 서비스가 계산해 둔 유사 사례 비율(k ÷ n). 사례가 부족하면 확률을 내지 않는다.
 
     서비스 규칙대로 같은 날 앞선 운행과 06~09시 밖에 도착한 운행도 사례에 들어 있다.
-    학습 모델(M3·M4)은 전날까지의 평가 시간대 운행만 본다.
+    학습 모델(M3~M6)은 전날까지의 평가 시간대 운행만 본다.
     """
 
     def fit(self, rows: Sequence[EvalRow]) -> Self:
@@ -96,7 +96,10 @@ class SimilarCases:
 
 
 class TrainedClassifier:
-    """M3·M4: scikit-learn 분류기. 학습 데이터의 정답이 한 종류뿐이면 그 비율을 그대로 낸다."""
+    """M3~M6: 학습하는 분류기(fit·predict_proba).
+
+    학습 데이터의 정답이 한 종류뿐이면 학습하지 않고 그 값(0 또는 1)을 그대로 낸다.
+    """
 
     def __init__(self, build_estimator: Callable[[Setting], object], setting: Setting) -> None:
         self._estimator = build_estimator(setting)

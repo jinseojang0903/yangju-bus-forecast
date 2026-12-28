@@ -18,6 +18,7 @@ MIN_EVAL_FULL_TRIPS: Final = 100  # 평가 기간의 만차(도착 시 0석) 운
 # 설정 선택: 평가 전 데이터 안에서도 앞 날짜로 학습하고 다음 날로 고른다. 그때 필요한 최소 학습일.
 SETTING_MIN_TRAIN_DAYS: Final = 5
 RANDOM_SEED: Final = 20261228
+NETWORK_SEED_COUNT: Final = 5  # M5 는 시드 5개의 평균 확률을 쓴다
 
 # 지표
 CALIBRATION_BINS: Final = 10
@@ -28,9 +29,10 @@ CONFIDENCE_LEVEL: Final = 0.95
 # 5장 판정 기준
 CALIBRATION_ERROR_MAX: Final = 0.10
 
-# 2장 후보 중 아직 구현하지 않은 것. 이것이 남아 있으면 최종 결정으로 쓰지 않는다.
-PENDING_CANDIDATES: Final = {
-    "M5": "작은 신경망(TensorFlow/Keras)",
+# 2장 후보 중 기본 실행에 없는 것. 하나라도 비교하지 않았으면 최종 결정으로 쓰지 않는다.
+# M5·M6 은 --neural 로 더하고, M7·M8 은 아직 구현하지 않았다.
+OPTIONAL_CANDIDATES: Final = {
+    "M5": "작은 신경망(TensorFlow)",
     "M6": "TabPFN v2",
     "M7": "Jev",
     "M8": "Jev 와 유사 사례 검색의 가중 평균",
