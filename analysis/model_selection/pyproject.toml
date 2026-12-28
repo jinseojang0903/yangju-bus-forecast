@@ -1,0 +1,29 @@
+[project]
+name = "yangju-model-selection"
+version = "0.1.0"
+description = "만차 예보 모델 비교 실험(docs/model-selection.md). 서비스와 배포에는 쓰지 않는다"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.3",
+    "scikit-learn>=1.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.10",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
