@@ -4,6 +4,7 @@ import math
 from collections.abc import Iterable, Sequence
 from datetime import date
 
+from model_selection.candidates import CandidateSpec
 from model_selection.dataset import Dataset
 from model_selection.decision import Verdict
 from model_selection.experiment import CandidateResult, EvaluationPeriod, ExperimentResult
@@ -13,7 +14,7 @@ from model_selection.protocol import (
     MIN_EVAL_DAYS,
     MIN_EVAL_FULL_TRIPS,
     MIN_TRAIN_DAYS,
-    PENDING_CANDIDATES,
+    OPTIONAL_CANDIDATES,
     ROUTE_NAMES,
 )
 
@@ -123,28 +124,38 @@ def _format_metrics(candidates: Sequence[CandidateResult]) -> list[str]:
     ]
 
 
-def _format_verdict(verdict: Verdict) -> list[str]:
+def _format_verdict(verdict: Verdict, specs: Sequence[CandidateSpec]) -> list[str]:
     headline = (
         "아직 판정하지 않는다."
         if verdict.free_best_id is None
-        else f"지금까지 구현한 후보 중 '무료 최선'은 {verdict.free_best_id} 다."
+        else f"이번에 비교한 후보 중 '무료 최선'은 {verdict.free_best_id} 다."
     )
     if verdict.should_withhold_probability:
         headline += " 단, 확률 공개는 미룬다."
-    pending = ", ".join(f"{key} {name}" for key, name in PENDING_CANDIDATES.items())
+    compared_ids = {spec.id for spec in specs}
+    pending = ", ".join(
+        f"{candidate_id} {name}"
+        for candidate_id, name in OPTIONAL_CANDIDATES.items()
+        if candidate_id not in compared_ids
+    )
     return [
         "## 판정",
         "",
         f"**{headline}**",
         "",
         *(f"- {reason}" for reason in verdict.reasons),
-        f"- 아직 비교하지 않은 후보: {pending}. 모두 비교하기 전에는 최종 결정으로 쓰지 않는다.",
+        f"- 이번에 비교하지 않은 후보: {pending}. 모두 비교하기 전에는 최종 결정으로 쓰지 않는다.",
     ]
 
 
 def format_report(
-    dataset: Dataset, result: ExperimentResult, verdict: Verdict, environment: Sequence[str]
+    dataset: Dataset,
+    result: ExperimentResult,
+    verdict: Verdict,
+    environment: Sequence[str],
+    specs: Sequence[CandidateSpec],
 ) -> str:
+    """specs 는 이번에 비교하려고 고른 후보다. 평가를 시작하지 못했어도 넘긴다."""
     lines = [
         "# 만차 예보 모델 비교 결과",
         "",
@@ -154,5 +165,5 @@ def format_report(
         lines += _format_metrics(result.candidates)
     else:
         lines += ["## 결과", "", "학습용 평일이 모자라 아직 평가를 시작하지 않았다.", ""]
-    lines += _format_verdict(verdict)
+    lines += _format_verdict(verdict, specs)
     return "\n".join(lines) + "\n"

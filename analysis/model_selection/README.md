@@ -13,7 +13,11 @@
 | M2 | 유사 사례 검색(현재 서비스) | 구현. 서비스가 계산한 n·k 를 그대로 읽는다 |
 | M3 | 로지스틱 회귀 | 구현 |
 | M4 | 그래디언트 부스팅 | 구현 |
-| M5~M8 | 신경망, TabPFN, Jev | 아직 없음 |
+| M5 | 작은 신경망(TensorFlow) | 구현. `--neural` 을 붙일 때만 |
+| M6 | TabPFN v2 | 구현. `--neural` 을 붙일 때만 |
+| M7, M8 | Jev, Jev 와 유사 사례 검색의 평균 | 아직 없음 |
+
+M6 은 [PriorLabs TabPFN](https://github.com/PriorLabs/TabPFN) v2 가중치를 쓴다(Built with PriorLabs-TabPFN). 가중치는 저장소에 넣지 않는다.
 
 ## 1. 평가 표 준비
 
@@ -37,6 +41,17 @@ cd analysis/model_selection
 uv sync
 uv run python -m model_selection --input ../../data/backtest/rows.csv --output ../../data/backtest/result.md
 ```
+
+### M5·M6 까지 비교하기
+
+TensorFlow 와 PyTorch 를 내려받는다(윈도우에서 약 500MB, 설치하면 더 크다). 사양이 낮은 PC 에서는 하지 않는다.
+처음 실행할 때 TabPFN 가중치도 Hugging Face 에서 받는다. 계산은 PC 안에서 하고 평가 표를 밖으로 보내지 않는다.
+
+```bash
+uv run --group neural python -m model_selection --neural --input ../../data/backtest/rows.csv --output ../../data/backtest/result.md
+```
+
+### 결과 읽기
 
 - 학습용 평일이 10일이 안 되면 쌓인 날만 보여 주고 끝난다.
 - 평가 평일 30일과 만차 운행 100건을 모두 채우기 전에는 중간 수치만 보여 주고 판정하지 않는다.
@@ -65,5 +80,7 @@ uv run python -m model_selection --input ../../data/backtest/rows.csv --output .
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
+
+M5·M6 시험은 용량이 커서 기본으로 돌지 않는다. 비교 도구를 고친 PR 에서 GitHub CI(`analysis-neural.yml`)가 리눅스와 윈도우에서 돌린다.
 
 테스트는 가짜 데이터만 쓴다. 테스트에서 나온 점수는 모델의 실제 성능이 아니다.
