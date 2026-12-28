@@ -47,7 +47,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .tabpfn-cache
-          key: tabpfn-v2-classifier
+          key: tabpfn-v2-${{ hashFiles('analysis/model_selection/uv.lock') }}
           enableCrossOsArchive: true
 
       - name: Set up Python and dependencies

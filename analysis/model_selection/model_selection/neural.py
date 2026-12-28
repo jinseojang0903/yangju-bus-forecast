@@ -28,11 +28,12 @@ def missing_modules() -> list[str]:
 
 def describe_versions() -> str:
     """결과를 다시 만들 때 필요한 라이브러리 버전."""
+    # 패키지마다 이름에 - 와 _ 를 섞어 쓴다(예: tensorflow_cpu).
     installed = {
-        dist.metadata["Name"].lower(): dist.version for dist in importlib.metadata.distributions()
+        dist.metadata["Name"].lower().replace("_", "-"): dist.version
+        for dist in importlib.metadata.distributions()
     }
-    # 리눅스용 CPU 전용 패키지는 이름이 tensorflow-cpu 다.
-    names = ("tensorflow", "tensorflow-cpu", "torch", "tabpfn")
+    names = ("tensorflow-cpu", "keras", "torch", "tabpfn")
     return ", ".join(f"{name} {installed[name]}" for name in names if name in installed)
 
 
@@ -61,14 +62,15 @@ class NetworkEnsemble:
         targets = labels.astype("float32").reshape(-1, 1)
         batches = tf.data.Dataset.from_tensors((inputs, targets)).repeat(_NETWORK_TRAIN_STEPS)
         self.networks = [
-            self._train(tf.keras, batches, inputs.shape[1], seed)
-            for seed in range(RANDOM_SEED, RANDOM_SEED + NETWORK_SEED_COUNT)
+            self._train(tf.keras, batches, inputs.shape[1], member)
+            for member in range(NETWORK_SEED_COUNT)
         ]
         return self
 
-    def _train(self, keras, batches, input_count: int, seed: int):
-        def initializer():
-            return keras.initializers.GlorotUniform(seed=seed)
+    def _train(self, keras, batches, input_count: int, member: int):
+        def initializer(layer: int):
+            # 시드가 같으면 두 층이 같은 난수열로 시작해 초기값이 서로 묶인다. 모두 다르게 준다.
+            return keras.initializers.GlorotUniform(seed=RANDOM_SEED * 10 + member * 2 + layer)
 
         penalty = keras.regularizers.L2(self._setting["l2"])
         network = keras.Sequential(
@@ -77,13 +79,13 @@ class NetworkEnsemble:
                 keras.layers.Dense(
                     self._setting["hidden_units"],
                     activation="relu",
-                    kernel_initializer=initializer(),
+                    kernel_initializer=initializer(0),
                     kernel_regularizer=penalty,
                 ),
                 keras.layers.Dense(
                     1,
                     activation="sigmoid",
-                    kernel_initializer=initializer(),
+                    kernel_initializer=initializer(1),
                     kernel_regularizer=penalty,
                 ),
             ]
@@ -93,7 +95,7 @@ class NetworkEnsemble:
             loss="binary_crossentropy",
             steps_per_execution=50,
         )
-        network.fit(batches, epochs=1, verbose=0)
+        network.fit(batches, epochs=1, shuffle=False, verbose=0)
         return network
 
     def predict_proba(self, features: np.ndarray) -> np.ndarray:

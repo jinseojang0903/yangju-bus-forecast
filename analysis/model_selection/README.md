@@ -44,7 +44,7 @@ uv run python -m model_selection --input ../../data/backtest/rows.csv --output .
 
 ### M5·M6 까지 비교하기
 
-TensorFlow 와 PyTorch 를 내려받는다(윈도우에서 약 500MB, 설치하면 더 크다). 사양이 낮은 PC 에서는 하지 않는다.
+TensorFlow 와 PyTorch 를 내려받는다(윈도우에서 약 500MB, 설치하면 더 크다). 사양이 낮은 PC 에서는 하지 않는다. 맥에서는 TensorFlow CPU 패키지가 없어 설치되지 않는다.
 처음 실행할 때 TabPFN 가중치도 Hugging Face 에서 받는다. 계산은 PC 안에서 하고 평가 표를 밖으로 보내지 않는다.
 
 ```bash
