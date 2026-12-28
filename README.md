@@ -246,6 +246,7 @@ npm run build
 ## 설계 문서
 
 - [**아키텍처 의사결정 기록 (ADR) 및 운영 트러블슈팅**](docs/architecture-decisions.md)
+- [**만차 예보 모델 비교와 선택 기록**](docs/model-selection.md) (설계 단계, 결과 없음)
 - [API 계약서 (v2)](docs/api-contract.md) · [OpenAPI 스펙](docs/openapi.json)
 - [데이터베이스 스키마 설계](docs/db-schema.md)
 - [계산 함수 입출력 인터페이스](docs/compute-interface.md)
