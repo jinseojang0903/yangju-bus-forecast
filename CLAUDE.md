@@ -207,7 +207,7 @@ FastAPI의 `/docs`(OpenAPI)가 필드 수준 명세 역할을 한다. 계약 파
 
 ## 디렉터리
 - 백엔드: `backend/` (Python + FastAPI, uv). GBIS 수집기 `app/collector/`, 운행편·라벨 `app/labeling/`, 예보 규칙 함수 `app/forecast/`, API `app/api/v1/`(지금은 가짜 응답, 지도 위치는 수집 파일), 설정·고정 상수 `app/core/settings.py`.
-- 분석: `analysis/` (노트북·일회성 분석, 사례 검색·평가 실험. backend-dev 담당. 아직 없음)
+- 분석: `analysis/` (노트북·일회성 분석, 사례 검색·평가 실험. backend-dev 담당). 모델 비교 도구는 `analysis/model_selection/`(별도 uv 프로젝트)
 - 프론트엔드: `frontend/` (React + Vite + TypeScript, npm, Biome). 시민용 모바일 웹: 조건 입력·예보·근거 부족 화면, 노선 지도(Leaflet + OpenStreetMap, `src/components/map/` 에 격리).
 - API 계약: `docs/api-contract.md` (v2, 지도 위치 API 4.8절 포함)
 - 계산 함수 입출력: `docs/compute-interface.md`

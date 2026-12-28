@@ -62,6 +62,11 @@ jobs:
           psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U yangju -d yangju_test -f backend/migrations/0002_loader_role.sql
           psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U yangju -d yangju_test -c "CREATE TABLE public._loader_test_marker ();"
 
+      - name: Check model selection export query against the schema
+        env:
+          PGPASSWORD: yangju_ci_password
+        run: psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U yangju -d yangju_test -f analysis/model_selection/export.sql
+
       - name: Run unit and PostgreSQL integration tests (pytest)
         working-directory: backend
         env:
@@ -73,6 +78,36 @@ jobs:
         run: |
           cd backend && uv run python scripts/export_openapi.py
           cd .. && git diff --exit-code docs/openapi.json
+
+  analysis:
+    name: Analysis (model selection)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "analysis/model_selection/uv.lock"
+
+      - name: Set up Python and dependencies
+        working-directory: analysis/model_selection
+        run: |
+          uv python install 3.12
+          uv sync --frozen
+
+      - name: Lint and format check (ruff)
+        working-directory: analysis/model_selection
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Run tests (pytest)
+        working-directory: analysis/model_selection
+        run: uv run pytest -q
 
   frontend:
     name: Frontend (React / TypeScript / Vite)
