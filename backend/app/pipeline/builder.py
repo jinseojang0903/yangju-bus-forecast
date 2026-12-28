@@ -32,10 +32,12 @@ from app.evaluation.backtest import DEFAULT_GRADES, LabeledTrip, classify_trip, 
 from app.forecast.case_search import search_cases
 from app.forecast.interfaces import CaseFeature, LabeledCase
 from app.forecast.risk import no_seat_probability
+from app.forecast.service_time import is_service_day
 from app.labeling.records import PositionRecord
 from app.labeling.targets import TargetStop
 from app.labeling.trips import build_trips
 from app.loader.store import connect_kwargs
+from app.pipeline.day_status import DayStatus
 from app.pipeline.segment import SegmentScope, compute_segment_times
 
 
@@ -166,6 +168,63 @@ ON CONFLICT (trip_key, station_id, lead_time_min, rules_version) DO UPDATE SET
 """
 
 
+# 위치 기록은 _fetch_day_positions, 평가 대상은 backtest.classify_trip 과 같은 조건으로 본다.
+# 다르면 다 계산한 날도 빠진 날로 보여 매번 다시 계산한다. 평일·공휴일은 파이썬에서 확인한다.
+_SELECT_DAY_STATUSES = """
+WITH target AS (
+    SELECT r.route_id
+    FROM public.route r
+    JOIN public.route_station rs ON rs.route_id = r.route_id
+    WHERE r.is_label_target = true AND rs.station_id = %(station_id)s
+),
+positions AS (
+    SELECT (bp.collected_at AT TIME ZONE 'Asia/Seoul')::date AS service_date,
+           max(bp.collected_at) AS newest_position_at
+    FROM public.bus_position bp
+    WHERE bp.route_id IN (SELECT route_id FROM target)
+      AND bp.collected_at >= %(since_at)s
+      AND bp.collected_at < %(until_at)s
+      AND bp.veh_id IS NOT NULL
+      AND bp.station_seq IS NOT NULL
+    GROUP BY 1
+),
+trips AS (
+    SELECT t.service_date,
+           max(t.end_at) AS newest_trip_end_at,
+           max(tl.computed_at) AS labeled_at,
+           COALESCE(bool_or(
+               NOT t.is_trial
+               AND NOT t.is_holiday
+               AND tl.grade = ANY(%(eval_grades)s)
+               AND (tl.confirmed_at AT TIME ZONE 'Asia/Seoul')::time >= %(arrival_start)s
+               AND (tl.confirmed_at AT TIME ZONE 'Asia/Seoul')::time < %(arrival_end)s
+           ), false) AS has_eval_targets
+    FROM public.trip t
+    LEFT JOIN public.trip_label tl
+      ON tl.trip_id = t.trip_id
+     AND tl.station_id = %(station_id)s
+     AND tl.rule_version = %(label_rule_version)s
+    WHERE t.route_id IN (SELECT route_id FROM target)
+      AND t.service_date BETWEEN %(since_day)s AND %(until_day)s
+    GROUP BY t.service_date
+),
+evals AS (
+    SELECT ef.service_date, max(ef.computed_at) AS evaluated_at
+    FROM public.eval_forecast ef
+    WHERE ef.station_id = %(station_id)s
+      AND ef.rules_version = %(rules_version)s
+      AND ef.service_date BETWEEN %(since_day)s AND %(until_day)s
+    GROUP BY ef.service_date
+)
+SELECT p.service_date, p.newest_position_at, t.newest_trip_end_at, t.labeled_at, e.evaluated_at,
+       COALESCE(t.has_eval_targets, false)
+FROM positions p
+LEFT JOIN trips t ON t.service_date = p.service_date
+LEFT JOIN evals e ON e.service_date = p.service_date
+ORDER BY p.service_date
+"""
+
+
 def _to_kst(moment: datetime) -> datetime:
     return moment.astimezone(KST)
 
@@ -192,6 +251,37 @@ class PostgresPipelineBuilder:
 
     def _connect(self) -> psycopg.Connection[Any]:
         return psycopg.connect(self._database_url, **self._connect_kwargs)
+
+    def fetch_day_statuses(self, since: date, until: date) -> list[DayStatus]:
+        """since~until(양 끝 포함)에서 위치 기록이 있는 날의 계산 상태(날짜순)."""
+        params = {
+            "station_id": self._station_id,
+            "label_rule_version": LABEL_RULE_VERSION,
+            "rules_version": RULES_VERSION,
+            "since_at": datetime.combine(since, datetime.min.time(), tzinfo=KST),
+            "until_at": datetime.combine(
+                until + timedelta(days=1), datetime.min.time(), tzinfo=KST
+            ),
+            "since_day": since,
+            "until_day": until,
+            "eval_grades": [grade.value for grade in DEFAULT_GRADES],
+            "arrival_start": SERVICE_HOURS.forecast_arrival_start,
+            "arrival_end": SERVICE_HOURS.forecast_arrival_end,
+        }
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(_SELECT_DAY_STATUSES, params)
+            rows = cur.fetchall()
+        return [
+            DayStatus(
+                day=row[0],
+                newest_position_at=row[1],
+                newest_trip_end_at=row[2],
+                labeled_at=row[3],
+                evaluated_at=row[4],
+                has_eval_targets=row[5] and is_service_day(row[0], COLLECT_WINDOW, SERVICE_HOURS),
+            )
+            for row in rows
+        ]
 
     def build_days(self, days: Sequence[date], *, include_eval: bool = True) -> PipelineSummary:
         """지정한 날짜들의 파생 테이블을 날짜순으로 계산·적재한다."""

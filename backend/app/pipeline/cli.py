@@ -6,11 +6,16 @@
             DB 의 bus_position 으로 trip → trip_label → segment_time → case_feature → eval_forecast
             테이블을 멱등(UPSERT) 계산·적재한다.
 
-    daily   [--date YYYY-MM-DD] [--data-dir PATH] [--skip-load] [--skip-eval]
-            평일 10:30 일배치용: JSONL 적재(`app.loader load`) 후 `pipeline build` 실행.
+    daily   [--catch-up-days N | --date YYYY-MM-DD] [--data-dir PATH] [--skip-load] [--skip-eval]
+            평일 10:30 일배치용: JSONL 적재(`app.loader load`) 후 파생 테이블 계산.
+            최근 N일(기본 30)에서 계산이 빠진 날도 함께 채우고, 실패하면 다시 시도한다.
+            --date 를 주면 그날만 한 번 실행한다(보충·재시도 없음).
 
-    daemon  [--run-at HH:MM] [--data-dir PATH] [--once]
+    daemon  [--run-at HH:MM] [--catch-up-days N] [--data-dir PATH] [--once]
             Docker/서버 상시 스케줄러: 평일 지정 시각(기본 10:30 KST)에 `daily` 자동 실행.
+            평일 지정 시각이 지난 뒤에 켜지면 바로 한 번 실행한다.
+
+종료 코드: 0 성공, 1 사용법, 2 설정 누락, 3 적재·계산 실패(재시도까지 모두 실패).
 """
 
 import argparse
@@ -40,6 +45,7 @@ from app.loader.cli import (
 from app.loader.rows import LoadTargets
 from app.loader.store import LoaderStore, PostgresLoaderStore
 from app.pipeline.builder import PipelineSummary, PostgresPipelineBuilder
+from app.pipeline.catch_up import DEFAULT_CATCH_UP_DAYS, run_catch_up, run_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +90,18 @@ def parse_run_at(text: str) -> time:
     return time(int(match.group(1)), int(match.group(2)))
 
 
+def parse_catch_up_days(text: str) -> int:
+    if not text.isascii() or not text.isdigit() or int(text) >= MAX_RANGE_DAYS:
+        raise argparse.ArgumentTypeError(f"0~{MAX_RANGE_DAYS - 1} 사이 정수여야 한다")
+    return int(text)
+
+
+def is_past_run_at(now: datetime, run_at: time) -> bool:
+    """오늘이 평일이고 run_at 이 이미 지났으면(같은 시각 포함) True."""
+    local = to_kst(now)
+    return is_weekday(local.date()) and local >= datetime.combine(local.date(), run_at, tzinfo=KST)
+
+
 def next_weekday_run_at(now: datetime, run_at: time) -> datetime:
     """다음 평일 run_at 시각(KST). 오늘이 평일이고 아직 run_at 전이면 오늘을 돌려준다."""
     local = to_kst(now)
@@ -125,6 +143,16 @@ def format_summary(summary: PipelineSummary) -> list[str]:
     return lines
 
 
+def _add_catch_up_days(container: argparse._ActionsContainer) -> None:
+    container.add_argument(
+        "--catch-up-days",
+        type=parse_catch_up_days,
+        default=DEFAULT_CATCH_UP_DAYS,
+        metavar="N",
+        help=f"계산이 빠진 날을 찾을 지난 일수(기본 {DEFAULT_CATCH_UP_DAYS}, 0 이면 오늘만)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = _ArgumentParser(
         prog="python -m app.pipeline",
@@ -144,7 +172,11 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--skip-eval", action="store_true", help="eval_forecast 계산을 건너뛴다")
 
     daily = sub.add_parser("daily", help="JSONL 최종 적재 후 파생 테이블 계산·적재")
-    daily.add_argument("--date", type=_parse_date, metavar="YYYY-MM-DD", help="기본: 오늘(KST)")
+    daily_scope = daily.add_mutually_exclusive_group()
+    daily_scope.add_argument(
+        "--date", type=_parse_date, metavar="YYYY-MM-DD", help="그날만 한 번 실행(보충·재시도 없음)"
+    )
+    _add_catch_up_days(daily_scope)
     daily.add_argument("--data-dir", type=Path, metavar="PATH", help="수집 데이터 폴더")
     daily.add_argument("--skip-load", action="store_true", help="JSONL 적재 단계를 건너뛴다")
     daily.add_argument("--skip-eval", action="store_true", help="eval_forecast 계산을 건너뛴다")
@@ -157,6 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="HH:MM",
         help=f"실행 시각(KST, 기본 {DEFAULT_DAILY_RUN_AT})",
     )
+    _add_catch_up_days(daemon)
     daemon.add_argument("--data-dir", type=Path, metavar="PATH", help="수집 데이터 폴더")
     daemon.add_argument("--once", action="store_true", help="지금 1회 daily 실행 후 종료")
     return parser
@@ -275,10 +308,33 @@ def main(
         return EXIT_OK
 
     data_dir: Path = args.data_dir if args.data_dir is not None else resolved.data_dir
+    stop = stop_event or threading.Event()
+
+    def _run_scheduled(*, skip_load: bool = False, skip_eval: bool = False) -> int:
+        # 자정을 넘겨 재시도해도 처음 정한 날짜 기준으로 채운다.
+        started_at = clock()
+        return run_with_retry(
+            lambda: run_catch_up(
+                now=started_at,
+                data_dir=data_dir,
+                catch_up_days=args.catch_up_days,
+                skip_load=skip_load,
+                skip_eval=skip_eval,
+                store_factory=store_factory,
+                builder_factory=builder_factory,
+                format_summary=format_summary,
+                out=out,
+                err=err,
+            ),
+            stop=stop,
+            err=err,
+        )
+
     if args.command == "daily":
-        target_day = args.date if args.date is not None else now.date()
+        if args.date is None:
+            return _run_scheduled(skip_load=args.skip_load, skip_eval=args.skip_eval)
         return _run_daily_for_day(
-            day=target_day,
+            day=args.date,
             data_dir=data_dir,
             skip_load=args.skip_load,
             skip_eval=args.skip_eval,
@@ -290,18 +346,7 @@ def main(
 
     if args.command == "daemon":
         if args.once:
-            return _run_daily_for_day(
-                day=now.date(),
-                data_dir=data_dir,
-                skip_load=False,
-                skip_eval=False,
-                store_factory=store_factory,
-                builder_factory=builder_factory,
-                out=out,
-                err=err,
-            )
-
-        stop = stop_event or threading.Event()
+            return _run_scheduled()
 
         def _handle_signal(_signum: int, _frame: Any) -> None:
             stop.set()
@@ -314,6 +359,9 @@ def main(
                 prev_sigterm = signal.signal(signal.SIGTERM, _handle_signal)
 
         try:
+            # 서버가 늦게 켜졌거나 배치 도중 재시작됐을 때 다음 평일까지 기다리지 않게 한다.
+            if is_past_run_at(clock(), args.run_at):
+                _run_scheduled()
             while not stop.is_set():
                 current = to_kst(clock())
                 next_at = next_weekday_run_at(current, args.run_at)
@@ -322,17 +370,7 @@ def main(
                 out(f"다음 일일 파이프라인 대기: {next_at.isoformat()}")
                 if stop.wait(wait_sec):
                     break
-                run_day = to_kst(clock()).date()
-                _run_daily_for_day(
-                    day=run_day,
-                    data_dir=data_dir,
-                    skip_load=False,
-                    skip_eval=False,
-                    store_factory=store_factory,
-                    builder_factory=builder_factory,
-                    out=out,
-                    err=err,
-                )
+                _run_scheduled()
             return EXIT_OK
         finally:
             if prev_sigint is not None:

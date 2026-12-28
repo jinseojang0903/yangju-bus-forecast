@@ -413,6 +413,10 @@ systemctl list-timers yangju-pipeline.timer --no-pager
 
 - `yangju-sync.service`: 수집 창 중 15초마다 `raw_poll.jsonl` 의 새 줄을 증분 적재해 `raw_poll`·`bus_position`·`bus_arrival` 을 갱신하고, 새 `reference/` 폴더가 생기면 `route`·`station`·`route_station` 도 자동 업서트한다.
 - `yangju-pipeline.timer`: 평일 10:30 KST에 `python -m app.pipeline daily` 를 실행해 그날 JSONL 최종 적재 후 `trip` → `trip_label` → `segment_time` → `case_feature` → `eval_forecast` 파생 테이블을 멱등(UPSERT) 갱신한다.
+  - 최근 30일에서 계산이 빠졌거나 계산 뒤에 위치 기록이 더 들어온 날을 찾아 채운다(`--catch-up-days N` 으로 조정, 0 이면 오늘만). 앞 날짜를 채우면 그 사례를 쓰는 뒤 날짜의 평가도 다시 계산한다. 수집 자체를 못 한 날은 되살릴 수 없다.
+  - 규칙 버전(`app/core/rules.py`)을 올렸을 때는 30일보다 오래된 날도 있으므로 아래 `build` 로 전체 기간을 다시 계산한다.
+  - 실패하면 1·3·5분 뒤 다시 시도한다. 그래도 실패하면 종료 코드 3 으로 끝나고, 다음 실행이 빠진 날로 보고 채운다.
+  - Docker 의 `daemon` 도 같은 방식이며, 평일 실행 시각이 지난 뒤에 켜지면 바로 한 번 실행한다.
 - 과거 기간을 한 번에 재계산할 때:
   ```bash
   cd ~/Yangju/backend && ~/.local/bin/uv run --frozen python -m app.pipeline build --from 2026-10-07 --to 2026-10-15

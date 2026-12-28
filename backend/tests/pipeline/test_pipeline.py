@@ -277,6 +277,18 @@ def test_postgres_pipeline_builder_end_to_end_and_idempotent() -> None:
                 )
 
         builder = PostgresPipelineBuilder(url, require_ssl=require_ssl)
+        before = builder.fetch_day_statuses(PIPE_DAY, PIPE_DAY)
+        assert [status.day for status in before] == [PIPE_DAY]
+        assert before[0].newest_trip_end_at is None
+        assert before[0].needs_build is True
+
+        # 평가를 빼고 계산한 날은 평가만 남은 날로 본다.
+        builder.build_days([PIPE_DAY], include_eval=False)
+        unevaluated = builder.fetch_day_statuses(PIPE_DAY, PIPE_DAY)[0]
+        assert unevaluated.needs_build is False
+        assert unevaluated.has_eval_targets is True
+        assert unevaluated.needs_eval(None) is True
+
         first = builder.build_days([PIPE_DAY], include_eval=True)
         assert first.trips_total == 2
         assert first.labels_total == 2
@@ -291,5 +303,28 @@ def test_postgres_pipeline_builder_end_to_end_and_idempotent() -> None:
         assert second.segments_total == 2
         assert second.features_total == 6
         assert second.evals_total == 6
+
+        after = builder.fetch_day_statuses(PIPE_DAY, PIPE_DAY)
+        assert after[0].newest_trip_end_at == after[0].newest_position_at
+        assert after[0].evaluated_at is not None
+        assert after[0].needs_build is False
+        assert after[0].needs_eval(after[0].labeled_at) is False
+
+        # 계산한 뒤에 들어온 위치 기록이 있으면 다시 계산할 날로 본다.
+        with psycopg.connect(url, **kwargs) as conn, conn.transaction(), conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO public.bus_position (
+                    raw_poll_id, item_index, collected_at, route_id, veh_id, plate_no,
+                    station_seq, state_cd, remain_seat_cnt, interval_sec, mode, is_holiday
+                )
+                SELECT raw_poll_id, 1, collected_at + interval '1 minute', route_id, '235000002',
+                       '경기72바9999', 31, 1, 0, 10, 'run', false
+                FROM public.raw_poll
+                WHERE jsonl_file = '2099-02-04/raw_poll.jsonl' AND line_no = 12
+                """
+            )
+        late = builder.fetch_day_statuses(PIPE_DAY, PIPE_DAY)
+        assert late[0].needs_build is True
     finally:
         _cleanup_pipeline_test(url, require_ssl)
