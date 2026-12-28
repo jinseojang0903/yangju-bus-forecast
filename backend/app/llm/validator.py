@@ -2,10 +2,11 @@
 
 설명 출력 검사 5종:
 1. json_format         : 정해진 JSON 형식(`{"text": str, "computedAt": str}`)
-2. values_match        : 텍스트 안의 확률(%), 사례 수(n회 중 k회), 잔여석(N석),
-                         시각(HH:MM), 노선명이 스냅샷의 실제 값과 모두 일치
+2. values_match        : 숫자·시각·장소·위험 방향·추천이 말한 그 노선의 스냅샷 값과 일치.
+                         해석하지 못한 숫자나 낱말이 있으면 실패(app/llm/claims.py)
 3. snapshot_time_match : JSON 의 `computedAt` == 스냅샷 `computed_at`
-4. no_assertive_words  : '반드시·확실히·보장·무조건·장담' 등 단정 표현 없음
+4. no_assertive_words  : '반드시·확실히·보장·무조건·장담' 등 단정 표현, '탈 수 있어요' 같은
+                         탑승 약속 없음
 5. max_three_sentences : 비어 있지 않고 3문장 이내
 
 하나라도 False 이면 호출부는 즉시 고정 문구(fallback_reason="check_failed")로 대체한다.
@@ -18,6 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.core.gbis_catalog import KST
+from app.llm.claims import are_claims_supported, normalize_explanation, split_sentences
 from app.schemas.common import TIME_OF_DAY_PATTERN
 from app.schemas.parse_query import ParsedQuery
 from app.schemas.snapshot import SnapshotResponse
@@ -35,14 +37,9 @@ _BANNED_ASSERTIVE_WORDS: tuple[str, ...] = (
     "100% 탈 수",
 )
 
-_PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
-_CASES_RE = re.compile(r"(\d+)\s*회\s*중\s*(\d+)\s*회")
-_SEATS_RE = re.compile(r"(\d+)\s*석")
-_TIME_RE = re.compile(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)")
-_ROUTE_RE = re.compile(r"(?<![A-Za-z0-9])(G\d{3,4}|P\d{4}|\d{4})(?![A-Za-z0-9])")
+# 예보는 도착 때의 좌석 상태이고 탑승을 보장하지 않는다. '탈 수 있을지'처럼 묻는 말은 뺀다.
+_BOARDING_PROMISE_RE = re.compile(r"(?:탈|타실|앉을|앉으실|탑승할|탑승하실)\s*수\s*있(?!을지|는지)")
 _TIME_OF_DAY_RE = re.compile(TIME_OF_DAY_PATTERN)
-# 소수점(예: 75.5)이 아닌 문장 종결 부호(. ! ? 。)로 문장 수를 센다.
-_SENTENCE_SPLIT_RE = re.compile(r"(?<!\d)[.!?。]+(?:\s+|$)")
 
 
 @dataclass(frozen=True)
@@ -61,92 +58,6 @@ class QueryValidationResult:
     checks: dict[str, bool]
 
 
-def _allowed_snapshot_values(
-    snapshot: SnapshotResponse,
-) -> tuple[set[str], set[tuple[int, int]], set[int], set[str], set[str]]:
-    """스냅샷에서 LLM 이 인용할 수 있는 수치·시각·노선 집합을 추출한다."""
-    percents: set[str] = set()
-    case_pairs: set[tuple[int, int]] = set()
-    seats: set[int] = {0}  # "0석"은 도메인 개념어('0석 위험', '도착 시 0석')로 항상 허용
-    times: set[str] = set()
-    routes: set[str] = set()
-
-    def add_time(moment: datetime | None) -> None:
-        if moment is not None:
-            local = moment.astimezone(KST)
-            times.add(local.strftime("%H:%M"))
-            times.add(f"{local.hour}:{local.minute:02d}")
-
-    def add_percent(prob: float | None) -> None:
-        if prob is None:
-            return
-        pct = prob * 100
-        percents.add(f"{pct:.0f}")
-        percents.add(f"{pct:.1f}".rstrip("0").rstrip("."))
-        percents.add(f"{round(pct)}")
-
-    add_time(snapshot.computed_at)
-    add_time(snapshot.data_updated_at)
-    add_time(snapshot.service.next_forecast_start_at)
-    if snapshot.deadline:
-        times.add(snapshot.deadline)
-        hour_str, minute_str = snapshot.deadline.split(":")
-        times.add(f"{int(hour_str)}:{minute_str}")
-
-    for bus in snapshot.buses:
-        routes.add(bus.route_name)
-        add_time(bus.station_arrival_at)
-        add_time(bus.seats_updated_at)
-        if bus.current_seats is not None:
-            seats.add(bus.current_seats)
-        for forecast in bus.forecasts:
-            add_time(forecast.issued_at)
-            add_percent(forecast.no_seat_probability)
-            if forecast.n is not None and forecast.k is not None:
-                case_pairs.add((forecast.n, forecast.k))
-            if forecast.inputs.seats is not None:
-                seats.add(forecast.inputs.seats)
-
-    for candidate in snapshot.alternatives.candidates:
-        routes.add(candidate.route_name)
-        add_time(candidate.station_arrival_at)
-        add_time(candidate.destination_arrival_at)
-        add_percent(candidate.no_seat_probability)
-
-    return percents, case_pairs, seats, times, routes
-
-
-def _check_values_match(text: str, snapshot: SnapshotResponse) -> bool:
-    percents, case_pairs, seats, times, routes = _allowed_snapshot_values(snapshot)
-
-    for match in _PERCENT_RE.finditer(text):
-        normalized = (
-            match.group(1).rstrip("0").rstrip(".") if "." in match.group(1) else match.group(1)
-        )
-        if normalized not in percents:
-            return False
-
-    for match in _CASES_RE.finditer(text):
-        pair = (int(match.group(1)), int(match.group(2)))
-        if pair not in case_pairs:
-            return False
-
-    for match in _SEATS_RE.finditer(text):
-        if int(match.group(1)) not in seats:
-            return False
-
-    for match in _TIME_RE.finditer(text):
-        hm = f"{int(match.group(1)):02d}:{match.group(2)}"
-        if hm not in times:
-            return False
-
-    for match in _ROUTE_RE.finditer(text):
-        if match.group(1) not in routes:
-            return False
-
-    return True
-
-
 def _check_snapshot_time_match(computed_at_raw: str, expected: datetime) -> bool:
     try:
         parsed = datetime.fromisoformat(computed_at_raw)
@@ -158,22 +69,16 @@ def _check_snapshot_time_match(computed_at_raw: str, expected: datetime) -> bool
 
 
 def _check_no_assertive_words(text: str) -> bool:
-    return not any(word in text for word in _BANNED_ASSERTIVE_WORDS)
-
-
-def _count_sentences(text: str) -> int:
-    stripped = text.strip()
-    if not stripped:
-        return 0
-    parts = [part.strip() for part in _SENTENCE_SPLIT_RE.split(stripped) if part.strip()]
-    return len(parts)
+    return not (
+        any(word in text for word in _BANNED_ASSERTIVE_WORDS) or _BOARDING_PROMISE_RE.search(text)
+    )
 
 
 def validate_explanation(raw_text: str, snapshot: SnapshotResponse) -> ExplanationValidationResult:
     """LLM 설명 응답 원문을 5단계 규칙으로 검사한다."""
     try:
         payload = json.loads(raw_text)
-    except ValueError:
+    except (ValueError, RecursionError):  # 지나치게 깊은 JSON 은 RecursionError 가 난다
         return ExplanationValidationResult(
             passed=False,
             text=None,
@@ -207,13 +112,14 @@ def validate_explanation(raw_text: str, snapshot: SnapshotResponse) -> Explanati
 
     text = payload["text"].strip()
     computed_at_raw = payload["computedAt"].strip()
-    sentence_count = _count_sentences(text)
+    normalized = normalize_explanation(text, snapshot)
+    sentence_count = len(split_sentences(normalized))
 
     checks = {
         "json_format": True,
-        "values_match": _check_values_match(text, snapshot),
+        "values_match": are_claims_supported(normalized, snapshot),
         "snapshot_time_match": _check_snapshot_time_match(computed_at_raw, snapshot.computed_at),
-        "no_assertive_words": _check_no_assertive_words(text),
+        "no_assertive_words": _check_no_assertive_words(normalized),
         "max_three_sentences": 1 <= sentence_count <= 3,
     }
     passed = all(checks.values())
