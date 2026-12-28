@@ -64,7 +64,7 @@
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/02-forecast.png" alt="만차 예보·노선 지도·대안 비교 대시보드" width="100%" /><br />
-      <sub><b>만차 위험 예보 · 노선 지도 · 대안 비교</b><br />경기 광역버스 배지 · 위험도 게이지 · 2컬럼 대시보드</sub>
+      <sub><b>만차 위험 예보 · 노선 지도 · 대안 비교</b><br />시뮬레이션 체험 모드의 예시 데이터 화면(실측 예보 아님)</sub>
     </td>
   </tr>
   <tr>
