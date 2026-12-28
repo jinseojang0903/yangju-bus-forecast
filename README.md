@@ -197,7 +197,7 @@ npm run build
 | `uv run python -m app.collector run --trial-until HH:MM` | 시운전 수집 (`mode: trial`, 평가 제외) |
 | `uv run python -m app.loader load --date YYYY-MM-DD --dry-run` | JSONL → PostgreSQL 적재 건수 사전 확인 |
 | `uv run python -m app.loader watch --interval-sec 15` | 수집 중 JSONL 신규 줄을 15초마다 DB 에 증분 동기화 |
-| `uv run python -m app.pipeline daily` | 일별 JSONL 최종 적재 + 파생 테이블(`trip`~`eval_forecast`) 계산·업서트 |
+| `uv run python -m app.pipeline daily` | 일별 JSONL 최종 적재 + 파생 테이블(`trip`~`eval_forecast`) 계산·업서트. 최근 30일의 빠진 날 보충, 실패 시 재시도 |
 | `uv run python -m app.pipeline daemon --run-at 10:30` | 평일 10:30 KST 자동 일일 파생 파이프라인 스케줄러 |
 | `uv run python -m app.labeling report --date YYYY-MM-DD` | 일별 운행편 재구성 및 정답 라벨 등급 리포트 |
 | `uv run python -m app.evaluation backtest --from YYYY-MM-DD --to YYYY-MM-DD` | 단순 기준(방법 A) vs 사례 검색(방법 B) 백테스트 |
