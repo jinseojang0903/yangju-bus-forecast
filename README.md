@@ -124,7 +124,7 @@ flowchart LR
 | **데이터베이스 보안 설계** | PostgreSQL 17 18개 테이블 전체 RLS 활성화, 적재 배치 전용 최소 권한 역할(`loader_writer`, 열 단위 `UPDATE` 권한), `(jsonl_file, line_no)` 기반 멱등 적재. |
 | **모바일 웹 & 지도 격리** | `react-leaflet` 대신 `leaflet`(BSD-2)을 직접 래핑해 의존성·라이선스를 통제하고 `textContent`만으로 툴팁을 렌더링해 XSS 차단. TanStack Query `keepPreviousData` 기반 무깜빡임 갱신, 360px 모바일·접근성(`role="status"`, 기호+문구 병기) 대응. |
 | **자동화 테스트 & 계약 관리** | 백엔드 **690+ 테스트**(Ruff + Postgres 17 실DB 통합 시험), 프론트엔드 **178 테스트**(Biome + Vitest), FastAPI → `docs/openapi.json` → `src/api/generated.ts` 자동 타입 동기화 및 CI 드리프트 검증. |
-| **Guardrailed LLM & 리포트** | 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`)로 할루시네이션·단정 표현을 차단하고 3초/300회 초과 시 안전 폴백. `/report`에서 30분대 무좌석 히트맵과 방법 A/B 백테스트 비교 제공. |
+| **Guardrailed LLM & 리포트** | 5단계 출력 검증기(`json_format`·`values_match`·`snapshot_time_match`·`no_assertive_words`·`max_three_sentences`)로 노선별 숫자·위험 방향·추천이 스냅샷과 다르거나 해석하지 못한 숫자·낱말이 있는 설명, 단정 표현을 고정 문구로 바꾸고(자연어라 틀린 문장을 모두 잡지는 못함) 3초/300회 초과 시 안전 폴백. `/report`에서 30분대 무좌석 히트맵과 방법 A/B 백테스트 비교 제공. |
 | **클라우드 실운영 자동화 & 비용 최적화** | AWS EC2(`docker-compose.collector.yml` 3컨테이너) + EventBridge Scheduler(평일 `05:20` 시작 / `11:00` 중지, 단일 인스턴스 최소 권한 IAM) + Supabase PostgreSQL 17(Session Pooler) + Vercel 풀스택 3단 분리 운영으로 로컬 PC 종료 상태에서도 완전 자동 수집·갱신 및 컴퓨팅 시간 약 83% 절감. |
 
 ---
